@@ -983,6 +983,17 @@ and 1.72 against 1.65 and 1.54), at half its return; its return over its worst d
 above the crowd's over 2022 .. 2023 and below it over 2024 .. 2026. Within the noise of
 those years; written as 020, to be tested on days no one has seen.
 
+018 held to a volatility, on its development years only [backtest, 2022 .. 2023, an hour
+after the close, the resizing paid at 4.5 bp a unit]: its positions scaled each day by its
+daily volatility over those two years over its own over the last 30 days, never above 1, the
+form fixed before the look (a mean scale of 0.93, resizing 0.12% a year), took its Sharpe
+ratio from months from 1.65 to 1.62 and a year's return over its worst drawdown from 2.24 to
+2.02. Over 20 or 60 days it made 1.68 and 1.66, up to twice its size 1.60, and the market's
+volatility instead of its own 1.76 (2.74), the best of five, seen after. Its worst drawdown,
+2022-04-30 .. 2022-07-03, was the same in every one: it began on calm days, and the scaling
+came only after the losses. Not written: the crowd's losses come in jumps, not after its
+volatility has risen, and its size is the lever.
+
 016 failed on development by its variants, not its rule: BTC and ETH or BTC alone did near
 the same, and of two variants near the same either is the better on a given half of the
 months by chance, so that PBO sits near 0.5 and a bar of 0.5 fails about half of them. A
