@@ -53,7 +53,7 @@ on which days.
 | 018 | the crowd faded: long the coins all accounts are least long on, short the most | passed development; held out 2024 .. 2026: confirmed, Sharpe 1.54, p 0.009 |
 | 019 | 018's rule tested forward | passed development; tested forward to 2028-11-30 |
 | 020 | 019's rule and 017's trend as one book, 39% and 61% | failed on development: PBO 0.64 over two variants that differ; tested forward to 2028-11-30, informs only |
-| 021 | 019 held to the options market's implied volatility (Deribit's DVOL) | written; tested forward to 2028-11-30 |
+| 021 | 019 held to the options market's implied volatility (Deribit's DVOL) | passed development (PBO 0.10); tested forward to 2028-11-30 |
 
 The numbers behind each verdict, and what they mean: [What has been found](#what-has-been-found).
 
@@ -875,7 +875,7 @@ Backtests on public data; each verdict as the protocol recorded it in `results/`
 | 018 the crowd faded across coins: all accounts' long/short ratio, staggered, an hour after the close | passed on development (PBO 0.15 over its 4 variants, p after BH 0.011, deflated Sharpe 0.40 against 9 trials, reported); held out, opened once: confirmed | +44.4% a year 2022 .. 2023 (Sharpe from months 1.65, worst drawdown 19.8%; +28.3 and +60.5% by year); held out, January 2024 .. October 2026, +44.4% a year (Sharpe 1.54, worst drawdown 20.2%, beta 0.03, p 0.009), +7.0, +48.9 and +69.8% by year |
 | 019 as 018, tested forward | passed on development as 018; held out forward, 2026-12-01 .. 2028-11-30, recorded by the shadow | as 018 |
 | 020 019's rule and 017's as one book, 39% and 61%, each part to the same volatility over 2022 .. 2023 | failed on development: PBO 0.64 over its 2 variants, the book or the crowd, the carry and the trend in equal shares (Sharpe from months 1.96 and 1.55); p after BH 0.0084, deflated Sharpe 0.99 against 4 trials, reported; held out forward, 2026-12-01 .. 2028-11-30, recorded by the shadow; informs, decides nothing | +21.9% a year 2022 .. 2023 (Sharpe from months 1.96, worst drawdown 7.7%, beta -0.01, up in 75% of months; +14.2 and +29.5% by year), its weights from those days; over 2024 .. 2026, seen, +22.6% (1.72, worst drawdown 12.6%), against 1.65 and 1.54 for the crowd alone |
-| 021 019 held to BTC's implied volatility, its positions scaled by min(1, 60.54 / DVOL at the close before) | written; held out forward, 2026-12-01 .. 2028-11-30, recorded by the shadow | in the rough look before it, 2022 .. 2023, +42.3% a year (Sharpe from months 1.73, worst drawdown 14.3%) against +44.4% (1.65, 19.8%) for 019's rule as written |
+| 021 019 held to BTC's implied volatility, its positions scaled by min(1, 60.54 / DVOL at the close before) | passed on development (PBO 0.10 over its 4 variants, p after BH 0.0068, deflated Sharpe 1.00 against 3 trials, reported); held out forward, 2026-12-01 .. 2028-11-30, recorded by the shadow | +42.3% a year 2022 .. 2023 (Sharpe from months 1.73, worst drawdown 14.3%, beta 0.02, up in 63% of months; +24.1 and +60.6% by year), against +44.4% (1.65, worst drawdown 19.8%) for 019's rule as written; its weights come from those years |
 
 The order flow forecasts the next seconds and volatility forecasts the size of the next
 moves, both out of sample; neither pays its fees, the maker's (Strategy above) or the
