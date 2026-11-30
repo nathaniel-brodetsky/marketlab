@@ -994,6 +994,18 @@ volatility instead of its own 1.76 (2.74), the best of five, seen after. Its wor
 came only after the losses. Not written: the crowd's losses come in jumps, not after its
 volatility has risen, and its size is the lever.
 
+After a liquidation, on the development years only [backtest, 2022 .. 2023, 187 coins, hour
+by hour]: a coin of the day's universe that fell 3 of its hourly volatilities in an hour
+while its open interest fell 2% or more inside it (sellers forced out, not new ones in),
+bought at the next hour's open and held 12 hours against the universe in equal weights, 9 bp
+a round trip for each, the form fixed before the look: -16.4 bp an event over 1,364 a year
+(41% up, t -2.9 by day), a book of them -12.7% a year; before its costs it went with the
+market (about +2 bp). Unhedged, the same events made up to +53.5 bp each over 24 hours
+(Sharpe from months 1.25), but that was the market's own bounce, 2022 +10.3% and 2023
++73.3%, its t at most 1.3. Falls with open interest down did better than falls without, not
+by enough to pay; the mirror, short after a rise with open interest down, made nothing. 25
+settings looked at; not written.
+
 016 failed on development by its variants, not its rule: BTC and ETH or BTC alone did near
 the same, and of two variants near the same either is the better on a given half of the
 months by chance, so that PBO sits near 0.5 and a bar of 0.5 fails about half of them. A
