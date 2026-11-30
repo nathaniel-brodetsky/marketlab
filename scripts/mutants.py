@@ -1612,7 +1612,7 @@ M = [
         "marketlab/xsection.py",
         '            if long == "rest":\n                longs = idx[v >= lo]',
         '            if long != "rest":\n                longs = idx[v >= lo]',
-        "the rest long for 011's rule, the picked for the rest's",
+        "the rest long for the picked rule, the picked for the rest's",
     ),
     (
         "marketlab/xsection.py",

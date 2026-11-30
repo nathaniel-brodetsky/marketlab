@@ -1,7 +1,7 @@
 """Deribit's implied volatility (DVOL): its value at a close, nothing held out read on the
 development days and nothing after the last day asked for; a rule held to it, decided from the
 close before, its resizing paid, a close without it refused; in the held-out run and the
-shadow; its download, paged and merged; the committed 021."""
+shadow; its download, paged and merged."""
 
 import csv
 import datetime as dt
@@ -259,21 +259,3 @@ def test_dvol_fetched_paged_and_merged(deribit, tmp_path, capsys):
         fd.main([*args, "--start", "2023-01-01", "--end", "2023-01-02", "--currencies", "ETH"]) == 1
     )
     assert "ETH: nothing from 2023-01-01 to 2023-01-02" in capsys.readouterr().err
-
-
-def test_the_committed_crowd_held_to_dvol_loads():
-    root = ROOT / "experiments"
-    spec = xk.load_spec(root / "021-xsection-crowd-dvol-forward.yaml")
-    nineteen = xk.load_spec(root / "019-xsection-crowd-forward.yaml")
-    assert spec.primary == replace(nineteen.primary, implied="BTC", implied_target=60.54)
-    assert [(v.hold, v.q, v.top) for v in spec.variants] == [
-        (7, 0.2, 50), (1, 0.2, 50), (7, 0.1, 50), (7, 0.2, 30)]  # fmt: skip
-    assert all(v.implied == "BTC" and v.implied_target == 60.54 for v in spec.variants)
-    assert spec.trials == (spec.primary, replace(spec.primary, implied="ETH", implied_target=68.73),
-                           nineteen.primary)  # fmt: skip
-    assert (spec.first, spec.last) == (nineteen.first, nineteen.last)
-    assert (spec.holdout_first, spec.holdout_last) == (
-        nineteen.holdout_first,
-        nineteen.holdout_last,
-    )
-    assert spec.min_dsr is None and spec.min_positive_years == 2 and spec.max_abs_beta == 0.3

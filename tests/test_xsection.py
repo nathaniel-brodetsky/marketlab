@@ -612,7 +612,7 @@ def test_the_shorts_against_the_rest_of_the_universe():
     rest = xs._pick(x, inu, 0.2, "rest")
     assert rest[0] == -0.5 and rest[1:10] == pytest.approx(np.full(9, 0.5 / 9))
     assert rest[10] == rest[11] == 0.0 and rest.sum() == pytest.approx(0.0)
-    # no long picked (the top tied), so neither: the shorts only when 011 would trade
+    # no long picked (the top tied), so neither: the shorts only when the picked rule would trade
     flat = np.array([0.0, 1, 2, 3, 4, 5, 5, 5, 5, 5])
     assert not xs._pick(flat, np.ones(10, dtype=bool), 0.2, "rest").any()
     with pytest.raises(ValueError, match="long is one of"):

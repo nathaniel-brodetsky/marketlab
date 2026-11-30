@@ -1,7 +1,7 @@
 """Binance's positioning files: a day's value known at its close, nothing held out read on
 the development days, the archive's files before the API's; their download, checked, and
-the API's ratio at a close not out yet; the days to fetch; a contrarian rule on them as a
-hypothesis and in the shadow; the committed 018 and 019."""
+the API's ratio at a close not out yet; the days to fetch; a rule on them as a hypothesis
+and in the shadow."""
 
 import datetime as dt
 import hashlib
@@ -229,7 +229,7 @@ def planted_crowd(root, n_sym=15, first="2023-06-01", days=260, seed=3):
     return ratio
 
 
-def test_a_contrarian_rule_on_the_crowd(tmp_path):
+def test_a_rule_on_a_positioning_signal(tmp_path):
     planted_crowd(tmp_path / "d")
     f = tmp_path / "experiments" / "041-planted-crowd.yaml"
     f.parent.mkdir(parents=True)
@@ -291,17 +291,3 @@ def test_the_shadow_decides_from_the_archive_and_the_apis_ratio(tmp_path):
     assert dt.date(2023, 6, 1) + dt.timedelta(days=233) == dt.date(2024, 1, 20)
     back = shadow.decide(tmp_path / "d", spec, close, today="2026-11-24")
     assert back.weights == pytest.approx(d.weights) and gone.weights != back.weights
-
-
-def test_the_committed_crowd_hypotheses_load():
-    a = xk.load_spec(ROOT / "experiments" / "018-xsection-crowd.yaml")
-    b = xk.load_spec(ROOT / "experiments" / "019-xsection-crowd-forward.yaml")
-    rule = xk.Rule("crowd", 7, 50, 0.2, 1, True)
-    assert a.primary == b.primary == rule and a.trials == b.trials and a.variants == b.variants
-    assert (a.first, a.last) == ("2022-01-01", "2023-12-31")
-    assert (a.holdout_first, a.holdout_last) == ("2024-01-01", "2026-10-31")
-    assert (b.holdout_first, b.holdout_last) == ("2026-12-01", "2028-11-30")
-    assert [(v.hold, v.q, v.top) for v in a.variants] == [(7, 0.2, 50), (1, 0.2, 50),
-                                                          (7, 0.1, 50), (7, 0.2, 30)]  # fmt: skip
-    assert len(a.trials) == 9 and {t.signal for t in a.trials} == set(pos.SIGNALS)
-    assert sum(t.hours == 0 for t in a.trials) == 8

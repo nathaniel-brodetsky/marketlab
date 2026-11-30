@@ -9,8 +9,8 @@ scripts/fetch_metrics.py --live took from Binance's API at the close (um/metrics
 live.csv); a hypothesis's runs read the archive only. Nothing of a day after
 `xsection.DEV_END` is read unless `held_out`.
 
-The signals, each so that the highest is held long, as the others are: the crowd the other
-way (contrarian).
+The signals, each a reading with its sign turned, so that the highest is held long as with
+the others:
   crowd       minus all accounts' long/short ratio
   crowd_top   minus the top traders' long/short ratio of positions
   takers      minus the takers' buy/sell volume ratio

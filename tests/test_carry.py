@@ -1,12 +1,11 @@
 """Hypotheses of the `carry` kind: the archives read whatever unit their times are in, the
 rule's money worked out by hand, no decision reading a rate or a price after its time, a
-planted carry found and none where there is none, the held-out period opened once, the
-specification checked, and the committed hypothesis."""
+planted carry found and none where there is none, the held-out period opened once, and the
+specification checked."""
 
 import datetime as dt
 import io
 import zipfile
-from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -254,18 +253,6 @@ def test_end_to_end_through_the_command(tmp_path, capsys):
     assert main(["experiment", "list", "--results", str(tmp_path / "results"),
                  "--experiments", str(tmp_path / "experiments")]) == 0  # fmt: skip
     assert "confirmed" in capsys.readouterr().out
-
-
-def test_the_committed_hypothesis_loads():
-    root = Path(__file__).resolve().parents[1] / "experiments"
-    spec = carry.load_spec(root / "008-funding-carry.yaml")
-    assert spec.primary == carry.Rule(21, 0.0) and len(spec.variants) == 12
-    assert (spec.first, spec.last) == ("2020-01-01", "2023-12-31")
-    assert (spec.holdout_first, spec.holdout_last) == ("2024-01-01", "2026-10-31")
-    assert (spec.spot_bp, spec.perp_bp) == (7.5, 4.5)
-    from marketlab.cli import kind_of
-
-    assert kind_of(root / "008-funding-carry.yaml") == "carry"
 
 
 def test_monthly_by_hand():

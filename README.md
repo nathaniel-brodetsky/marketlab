@@ -6,7 +6,7 @@ is read, and judged once on days it has never seen.**
 [![ci](https://github.com/nathaniel-brodetsky/marketlab/actions/workflows/ci.yml/badge.svg)](https://github.com/nathaniel-brodetsky/marketlab/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)
 ![MIT](https://img.shields.io/badge/license-MIT-0b0b0b)
-![hypotheses](https://img.shields.io/badge/hypotheses-21%20written%2C%20failures%20kept-0b0b0b)
+![hypotheses](https://img.shields.io/badge/hypotheses-committed%20first%2C%20failures%20kept-0b0b0b)
 ![injected faults](https://img.shields.io/badge/injected%20faults-315%20caught-0b0b0b)
 
 From order books recorded tick by tick by
@@ -14,20 +14,21 @@ From order books recorded tick by tick by
 perpetuals over seven years:
 microstructure features, a fill simulator by queue position, Hawkes processes,
 cross-sectional rules on Binance's public archives, and one validation protocol for all of
-them. A hypothesis that failed stays in `results/` next to the ones that passed. This file
-describes only what is implemented and tested; every number in it is a backtest, and says
-on which days.
+them. A hypothesis that failed stays in `results/` next to the ones that passed. The trading
+rules written with these tools are kept privately; everything that writes, runs and judges
+them is here. This file describes only what is implemented and tested; every number in it
+is a backtest, and says on which days.
 
 ## At a glance
 
 | | |
 |---|---|
-| **The rule** | a hypothesis is a YAML file committed before its first run; the runner refuses anything else and writes the commit into the result. Its held-out days are opened once, and a second time is refused. |
+| **The rule** | a hypothesis is a YAML file committed before its first run; the runner refuses anything else and writes the commit into the result (and marketlab's own, for a hypothesis kept in another repository). Its held-out days are opened once, and a second time is refused. |
 | **The protocol** | purged and combinatorial cross-validation, at least 200 surrogates of each of three kinds, Benjamini-Hochberg over every hypothesis ever written (unrun ones at p = 1), the probability of backtest overfitting, the deflated Sharpe ratio against every rule looked at first. |
 | **Costs** | every trading rule through a fill simulator by queue position, judged in its pessimistic mode, or at a futures taker's 9 bp a round trip and the funding as settled. |
-| **Found** | order flow forecasts the next second and volatility the size of the next moves, out of sample; neither pays its fees. Funding carry pays after them: spot against perpetual at about the rate of Treasury bills since 2022, carry across coins more, but not yet distinguishably from noise. |
-| **Running** | carry across coins traded three ways (as it is, with a stop on each position, and split among the hours after each funding settlement), tested forward on days that do not exist yet (2026-12-01 .. 2028-11-30), its decisions recorded every day before they would trade. |
-| **Checked** | a look-ahead test that cuts days at random times and finds nothing before the cut changed; 253 deliberately injected one-line faults, each caught by the tests. |
+| **Found** | order flow forecasts the next second and volatility the size of the next moves, out of sample; neither pays its fees. |
+| **Forward** | a rule can be tested forward, on days that do not exist yet: the shadow records each day what it would hold, from the data up to the close and before it would trade. |
+| **Checked** | a look-ahead test that cuts days at random times and finds nothing before the cut changed; 315 deliberately injected one-line faults, each caught by the tests. |
 
 ## Results so far
 
@@ -40,22 +41,9 @@ on which days.
 | 005 | trade flow over 100 trades forecasts the next 30 s | held out: IC 0.057, positive on all 21 days |
 | 006 | 44 trade-only signals, screened as one hypothesis | 3 of 3 confirmed held out: recent volatility forecasts the size of the next 30 s |
 | 007 | trade flow pays a taker's 9 bp | failed: 3.1 ± 1.0 bp at best |
-| 008 | BTC spot against its perpetual, for the funding | confirmed: 6.0% a year of the notional, 2024 .. 2026 |
-| 009 | funding carry across coins | confirmed at p 0.0499, then shown to be its start day's luck |
-| 010 | momentum across coins | failed: PBO 0.55; held out 2024 .. 2026, not confirmed (p 0.157) |
-| 011 | the carry as seven staggered portfolios | passed development; tested forward to 2028-11-30 |
-| 012 | 011 with each position on isolated margin | failed on development: its liquidations cost more than its floor saved |
-| 013 | 011 with each position sold once it has lost its weight | passed development; tested forward to 2028-11-30 |
-| 014 | 011 with its capital split among the hour after each funding settlement | passed development; tested forward to 2028-11-30 |
-| 015 | 011's shorts against the rest of the universe | passed development; tested forward to 2028-11-30 |
-| 016 | a trend on BTC and ETH, each held to a volatility | failed on development: PBO 0.56 over two variants near the same; held out 2024 .. 2026, not confirmed (p 0.184) |
-| 017 | 016's rule tested forward | failed on development as 016; tested forward to 2028-11-30, informs only |
-| 018 | the crowd faded: long the coins all accounts are least long on, short the most | passed development; held out 2024 .. 2026: confirmed, Sharpe 1.54, p 0.009 |
-| 019 | 018's rule tested forward | passed development; tested forward to 2028-11-30 |
-| 020 | 019's rule and 017's trend as one book, 39% and 61% | failed on development: PBO 0.64 over two variants that differ; tested forward to 2028-11-30, informs only |
-| 021 | 019 held to the options market's implied volatility (Deribit's DVOL) | passed development (PBO 0.10); tested forward to 2028-11-30 |
 
-The numbers behind each verdict, and what they mean: [What has been found](#what-has-been-found).
+Hypotheses 008 on are trading rules, kept privately with their records. The numbers behind
+each verdict above, and what they mean: [What has been found](#what-has-been-found).
 
 ## How it fits together
 
@@ -664,17 +652,17 @@ its surrogates refuse.
 
 ### Funding carry: `kind: carry`
 
-`experiments/008-funding-carry.yaml` leaves the short horizons: it holds BTC on spot
-against an equal short in the perpetual and collects the funding, a position held for days
-so that its fees, 24 bp in and out at a regular account's taker rates, are spread over many
-settlements. The rule decides only at a settlement: hold over the next period while the
-mean rate of the last 21 settlements is above zero, opening and closing at the open of the
-hour bar that starts then. The return, in bp of the notional at the start of each period,
-is the funding received (at Binance's mark price), the change of the basis between the two
-legs, and the fees; by UTC day, tested for a mean above zero with Newey-West errors, PBO
-over twelve rules by month, Benjamini-Hochberg over every hypothesis written. Development
-January 2020 .. December 2023; held out, once, January 2024 .. October 2026. Sharpe ratios
-are from monthly sums: daily ones overstate it, the funding staying high or low for months.
+A `carry` hypothesis leaves the short horizons: it holds a coin on spot against an equal
+short in its perpetual and collects the funding, a position held for days so that its fees,
+a regular account's taker rates on both legs, are spread over many settlements. Its rule
+decides only at a settlement: hold over the next period while the mean rate of its last
+`lookback` settlements is above its threshold (`carry.Rule`), opening and closing at the
+open of the hour bar that starts then. The return, in bp of the notional at the start of
+each period, is the funding received (at Binance's mark price), the change of the basis
+between the two legs, and the fees; by UTC day, tested for a mean above zero with Newey-West
+errors, PBO over the rule's variants by month, Benjamini-Hochberg over every hypothesis
+written, its held-out period opened once. Sharpe ratios are from monthly sums: daily ones
+overstate it, the funding staying high or low for months.
 
 `marketlab carry-report SPEC --data binance-data --riskfree binance-data/fred/GS3M.csv`
 describes a carry once its verdict is recorded, the held-out period only once it has been
@@ -691,70 +679,49 @@ out by hand, holds a year while the price triples, shows no decision changes wit
 comes after it, finds a planted carry and none where the rate averages nil, opens the
 held-out period once, and works the report's capital, bills, highs and rises out by hand.
 
-### Funding carry across coins: `kind: xsection`
+### Rules across coins: `kind: xsection`
 
-`experiments/009-xsection-carry.yaml` writes down the rule the rough look below (`marketlab
-xsection`) found steadiest, before its held-out years are read: each UTC day the 50
-perpetuals on coins with the most quote volume over 30 days, long those whose funding over
-the last 7 days was lowest (strictly the bottom 20%), short the highest, half the capital a
-side, rebalanced every 7 days at the daily close, 9 bp a round trip, the funding in the P&L.
-The daily net, in bp of the capital, is tested for a mean above zero with Newey-West
-errors; Benjamini-Hochberg over every hypothesis written, PBO against the daily rebalance,
-months up, and the deflated Sharpe ratio against the seven rules the rough look reported
-(reported, not a bar: the rule was chosen among them on these days, so they cannot test it
-fairly). The development years were looked at first, so the test is the held-out period,
-January 2024 .. October 2026, opened once with `--final`: confirmed if its mean is above
-zero at 5% one-sided, it was up in at least two of its three years, and its beta to the
-universe (equal weights) is within 0.3. Nothing but that run reads a day after 2023-12-31.
+An `xsection` hypothesis is a rule across perpetuals, decided at each daily close: each UTC
+day the `top` perpetuals on coins with the most quote volume over 30 days, long those whose
+signal is strictly in its top `q` and short those strictly in its bottom `q`, half the
+capital a side, rebalanced every `hold` days, `round_trip_bp` on every unit traded, the
+funding in the P&L. Its signals are the rough look's (below: momentum, the last day's
+reversal, funding carry) and the positioning's (further below). The daily net, in bp of the
+capital, is tested for a mean above zero with Newey-West errors; Benjamini-Hochberg over
+every hypothesis written, PBO over its variants, months up, and the deflated Sharpe ratio
+against the trials its file names (a bar with `min_dsr`, reported without). Its held-out
+period is opened once with `--final`: confirmed if its mean is above zero at 5% one-sided,
+it was up in `min_positive_years` of its years, and its beta to the universe (equal weights)
+is within `max_abs_beta`. Nothing but that run reads a day after 2023-12-31. A held-out
+period may also lie ahead, on days that do not exist yet: the shadow (below) then records
+the rule's decisions every day until it is over.
 A rule may be traded `hours` after the daily close (from the hourly bars, as `marketlab
 xsection --hours` does); its held-out run first checks that the held-out universe has hour
 bars at both ends of at least 98% of its coin-days, and otherwise stops, naming the coins
-short of them, before computing or recording anything.
-`experiments/010-xsection-momentum.yaml` is the second, written before either held-out run:
-momentum over 7 days, rebalanced daily, traded an hour after the close (an hour one can
-trade at, not the best of the hours looked at), the same universe, sides, costs, held-out
-period and bars as 009.
-`experiments/011-xsection-carry-forward.yaml` is 009's carry as seven staggered portfolios
-(below), traded an hour after the close, tested forward: its held-out period is the two
-years from 2026-12-01. `experiments/012-xsection-carry-isolated.yaml` is 011 with each
-position on isolated margin of its own size (`isolated: 0.05`, `xsection.Margin`), so that
-a coin squeezed against it takes that margin and nothing more: a position whose margin,
-after what it has lost since its rebalance, falls to 5% of its size at the day's worst
-price (the extreme of the day's 24 hour bars from its trading hour, or its close where that
-is worse) is liquidated, all its margin lost, and holds nothing until its portfolio's next
-rebalance, which buys it back and pays for it. Between rebalances a position is held at its
-weight, as without; each staggered portfolio is margined on its own. Its decisions are
-011's; the held-out run reads the hour bars for its extremes, and stops without them as a
-rule traded hours after the close does. Written over the same two years as 011, it says
-next to it what the floor is worth. `experiments/013-xsection-carry-stop.yaml` is 011 with a
-floor that needs no margin from the exchange (`stop: 1`, `xsection.Stop`): a position whose
-loss since its rebalance, its funding in, reaches its own weight at a day's trading hour is
+short of them, before computing or recording anything. `staggered: true` runs a rule held
+for N days as N portfolios, one rebalanced each day, so that no start day decides it.
+`isolated: 0.05` puts each position on isolated margin of its own size (`xsection.Margin`),
+so that a coin squeezed against it takes that margin and nothing more: a position whose
+margin, after what it has lost since its rebalance, falls to that share of its size at the
+day's worst price (the extreme of the day's 24 hour bars from its trading hour, or its close
+where that is worse) is liquidated, all its margin lost, and holds nothing until its
+portfolio's next rebalance, which buys it back and pays for it. Between rebalances a
+position is held at its weight, as without; each staggered portfolio is margined on its
+own, and the held-out run reads the hour bars for its extremes. `stop: 1` is a floor that
+needs no margin from the exchange (`xsection.Stop`): a position whose loss since its
+rebalance, its funding in, reaches that many times its weight at a day's trading hour is
 sold there, paying for the sale, and holds nothing until its portfolio's next rebalance.
-Its decisions are 011's; it was written after a rough look at nine floors and filters
-(What has been found, below), all of them among its trials or named in it.
-`experiments/014-xsection-carry-hours.yaml` is 011 with its capital split evenly among
-trading 1, 9 and 17 hours after the close (`split: [1, 9, 17]`), an hour after each of the
-three funding settlements most perpetuals have, each third held as seven staggered
-portfolios: as staggering takes the weekday out of a weekly rule, the split takes out the
-hour. Its held-out run checks the hour bars at each of the three hours before anything.
-`experiments/015-xsection-carry-short.yaml` is 011 with its long half in every other coin
-of the universe (`long: rest`, `xsection._pick`): short the coins paying the most funding,
-long the rest of the 50 in equal weights, on the days 011's rule holds a coin a side. Its
-idea came from years already seen (What has been found, below: 011's longs lost in price
-more than the funding they were paid, its shorts made its money), and a rough look at the
-development years only, written in its file, came before it. Its shorts are 011's; the
-shadow records its longs. 011 to 015 are one carry traded five ways over the same two
-years, and their verdicts are to be read together.
+`split: [1, 9, 17]` splits the capital evenly among trading that many hours after the
+close, each part held as the rule says: as staggering takes the weekday out of a rule held
+for days, the split takes out the hour; its held-out run checks the hour bars at each of
+the hours before anything. `long: rest` holds the long half in every other coin of the
+universe in equal weights, on the days the rule picks a coin a side (`xsection._pick`).
 A rule may also be a trend (`signal: trend`, `marketlab/trend.py`): a few named `coins`,
 each long or short by the mean of the signs of its moves over `lookbacks` days, equal
 shares, sized to the `whole` share or each `coin` to a volatility `target` over its last
 `window` days (at most its share), decided at every close; its held-out run first reads
 the days before the period its lookbacks need, and the shadow records it as it does the
-others. `experiments/016-trend-btc-eth.yaml` and `017-trend-btc-eth-forward.yaml` are one
-such rule, BTC and ETH over 20, 60 and 120 days, each to 20%, an hour after the close,
-written together before either was opened: 016 over 2024 .. 2026, the development years'
-next (the market over them known in outline), 017 forward. Their beta is reported, and
-only one beyond 1 fails them: a trend takes the market's side by design.
+others.
 Binance also publishes each perpetual's positioning, a file a coin a day
 (data/futures/um/daily/metrics): open interest, the top traders' and all accounts'
 long/short ratios and the takers' buy/sell volume ratio, every 5 minutes. `marketlab metrics
@@ -766,26 +733,22 @@ it also takes, where the archive has no file yet for a close of the last three d
 accounts' ratio from Binance's public API at the last 5 minutes before it (`live.csv`), for
 the shadow only. `marketlab/positioning.py` reads a day's value as its last reading (the
 takers' ratio, its mean), known at the close, and nothing of a day after 2023-12-31 unless
-held out; its signals, the crowd faded, are `crowd` (minus all accounts' ratio),
-`crowd_top`, `takers` and `oi7` (minus the change in open interest over 7 days).
-`experiments/018-xsection-crowd.yaml` and `019-xsection-crowd-forward.yaml` are one rule
-on `crowd`, as 011 otherwise, over the development years the files cover most coins
-(2022 .. 2023), written together: 018 over 2024 .. 2026, 019 forward. Their four variants
-differ in what they do. `tests/test_positioning.py` reads a day's last reading, keeps the
-held-out days out and the archive before the API, downloads and checks the files against a
-local server, takes the API's last reading before a close and never after it, lists the days
-to fetch, and runs a planted crowd through a hypothesis and the shadow.
+held out; its signals, each a reading with its sign turned so that the highest is held long
+as with the others, are `crowd` (all accounts' ratio), `crowd_top` (the top traders'),
+`takers` (the takers' ratio) and `oi7` (the change in open interest over 7 days).
+`tests/test_positioning.py` reads a day's last reading, keeps the held-out days out and the
+archive before the API, downloads and checks the files against a local server, takes the
+API's last reading before a close and never after it, lists the days to fetch, and runs a
+planted signal through a hypothesis and the shadow.
 A rule may also be a book (`signal: book`): its `parts`, each a rule and its `weight`, its
 share of the capital the weights' sum divides. Each part runs on its own share as it would
 alone, its costs its own (two parts trading one coin the same day are not netted: an upper
 bound), and the book's day is the parts' days weighted; the parts trade at the same hour,
 none split, none a book. Its held-out run reads the days its parts' lookbacks need and
 checks every part's hour bars; the shadow records the parts' weights netted.
-`experiments/020-book-crowd-trend.yaml` is one: 019's rule and 017's, 39% and 61%, each to
-the same volatility over 2022 .. 2023 and nothing else, tested forward over 011's to 019's
-two years. `tests/test_book.py` weighs a book's days, refuses bad books, opens its held-out
-period with the days its trend part needs and checks each part's hour bars, and has the
-shadow record it.
+`tests/test_book.py` weighs a book's days, refuses bad books, opens its held-out period with
+the days its trend part needs and checks each part's hour bars, and has the shadow record
+it.
 A cross-sectional rule may also be held to the options market's implied volatility
 (`implied: BTC` or `ETH`, `implied_target`): each day's positions scaled by min(1, the
 target over DVOL, Deribit's index of the 30-day implied volatility of that coin's options,
@@ -796,11 +759,9 @@ Deribit's public API into `deribit/dvol/<CUR>-1h.csv`, merged with what is there
 `marketlab/implied.py` reads a day's value as the close of its last hour, nothing of a day
 after 2023-12-31 unless held out and nothing after the last day asked for. The shadow
 fetches the last weeks' each night and scales the weights it records.
-`experiments/021-xsection-crowd-dvol-forward.yaml` is 019 held to BTC's DVOL against 60.54,
-its median over 2022 .. 2023, tested forward. `tests/test_implied.py` reads a close's value
-and nothing it should not, scales a rule by the close before and refuses a gap, opens the
-held-out period and has the shadow decide, fetches pages and merges them against a local
-server.
+`tests/test_implied.py` reads a close's value and nothing it should not, scales a rule by
+the close before and refuses a gap, opens the held-out period and has the shadow decide,
+fetches pages and merges them against a local server.
 `tests/test_trend.py` works a trend's direction and size out by hand, holds nothing without
 a bar at the close or the days a lookback or the volatility needs, checks the
 specification, opens the held-out period with the days its lookbacks need before it, and
@@ -822,9 +783,9 @@ changing nothing, and seven staggered portfolios each stopped on its own days.
 `tests/test_xsection_kind.py` also splits a rule between the close and four hours after it
 on days whose move is made in their first two hours: the split is the mean of the two, and
 its held-out run stops at the hour whose bars are missing. A rule short against the rest:
-coins tied at the short cut long with the rest, nothing on a day 011's rule would hold no
-long, each staggered portfolio with the rest long, and the shadow recording 011's shorts and
-the rest of the universe long.
+coins tied at the short cut long with the rest, nothing on a day the picked rule would hold
+no long, each staggered portfolio with the rest long, and the shadow recording the shorts
+and the rest of the universe long.
 
 ### The shadow
 
@@ -842,7 +803,8 @@ first day sets, as its held-out run does. `--catch-up` also records every close 
 the last one recorded (31 at most), each from the data up to its own close, the time it
 was decided written next to it: a machine that was off catches up. `scripts/shadow_daily.sh
 SPEC ...`, from cron or the systemd user timer in `scripts/systemd/` (00:10 UTC, run at the
-next start if the machine was off; it records 011, 015, 017, 019, 020 and 021, whose positions differ, fetching the last weeks' positioning and DVOL first), fetches yesterday's bars and funding (`fetch_universe.py` now refuses an
+next start if the machine was off; it names the hypotheses to record), fetches yesterday's
+bars and funding and the last weeks' positioning and DVOL (`fetch_universe.py` refuses an
 `--end` of today, whose bar Binance serves while it is still open and which would stay so)
 and records the decisions. `tests/test_shadow.py` checks a decision against what the
 held-out run holds the next day, also between rebalances, and that it is the same with
@@ -862,203 +824,16 @@ Backtests on public data; each verdict as the protocol recorded it in `results/`
 | 005 trade flow over 100 trades, next 30 s | passed; held out opened | IC 0.091 developing, 0.057 held out, positive on all 21 held-out days |
 | 006 screen of 44 trade-only signals | screened, held out confirmed 3/3 | realized volatility over 5 and 1 min, intensity over 5 min, against the size of the next 30 s: IC 0.32 to 0.34 held out |
 | 007 trade flow against a taker's 9 bp | failed on development, held-out months not opened | best 3.1 +- 1.0 bp a trade (60 min) |
-| 008 funding carry, spot against the perpetual | passed, held out confirmed | 13.9% a year of the notional 2020 .. 2023 (16.6, 29.8, 2.1, 6.9 by year), 6.0% over January 2024 .. October 2026; holding always 6.9% |
-| 009 funding carry across coins | passed on development (deflated Sharpe 0.50, reported); held out confirmed, p 0.0499, but by its rebalance day's luck (below) | +36.4% a year 2020 .. 2023, Sharpe from months 1.42; held out +46.7% (Sharpe 1.16, worst drawdown 50.5%), the other six days of the week from +4.7% to +56.3% |
-| 010 momentum across coins, an hour after the close | failed on development: PBO 0.55 over its 3 variants; its held-out period, opened once, informs, decides nothing: not confirmed | +50.5% a year 2020 .. 2023, Sharpe from months 1.40, p after BH 0.004; held out, January 2024 .. October 2026, +33.4% a year (Sharpe from months 0.66, worst drawdown 55.6%, beta -0.01, p 0.157), by year +1.1, +51.2 and +42.2% |
-| 011 funding carry across coins, staggered, an hour after the close | passed on development (PBO 0.03, deflated Sharpe 0.76, reported); held out forward, 2026-12-01 .. 2028-11-30, recorded day by day by the shadow | at the close, +29.2% a year 2020 .. 2023 (Sharpe from months 1.34), +27.4% 2024 .. 2026 (0.73, p 0.126, worst drawdown 42.5%) |
-| 012 the same, each position on isolated margin | failed on development: p after Benjamini-Hochberg 0.062 (PBO 0.02, deflated Sharpe 0.54, reported); its held-out period informs, decides nothing | traded an hour after the close, +21.5% a year 2020 .. 2023, Sharpe from months 0.87, worst drawdown 28.5%, against 1.27 for 011 the same way: squeezed coins went far past their close within the day, and a position liquidated there lost what the close gave back |
-| 013 as 011, each position sold once it has lost its weight | passed on development (PBO 0.04, deflated Sharpe 0.80 against 12 trials, reported); held out forward over the same two years | traded an hour after the close, +27.7% a year 2020 .. 2023 (Sharpe from months 1.28, worst drawdown 20.9%; 2022 +0.2%), against +27.4% (1.26) for 011 the same way |
-| 014 as 011, its capital split among the hour after each funding settlement | passed on development (PBO 0.02, deflated Sharpe 0.90 against 13 trials, reported); held out forward over the same two years | +26.1% a year 2020 .. 2023 (Sharpe from months 1.24, worst drawdown 22.8%), against +27.4% (1.26) for 011, traded an hour after the close only |
-| 015 as 011, its long half the rest of the universe | passed on development (PBO 0.07, deflated Sharpe 0.79 against 14 trials, reported); held out forward over the same two years | +19.5% a year 2020 .. 2023 (Sharpe from months 1.20, worst drawdown 15.0%, beta -0.01; +10.9, +50.2, +5.9 and +10.8% by year), against +27.4% (1.26, worst drawdown 20.9%) for 011, traded an hour after the close only |
-| 016 trend on BTC and ETH, 20, 60 and 120 days together, each coin to 20% volatility, an hour after the close | failed on development: PBO 0.56 over its 2 variants, BTC and ETH or BTC alone, near the same (Sharpe from months 1.10 and 1.12), so that which did better was a coin's toss; p after BH 0.024, deflated Sharpe 0.95 against 12 trials, reported; its held-out period, opened once, informs, decides nothing: not confirmed | +17.0% a year 2020 .. 2023 (Sharpe from months 1.10, worst drawdown 16.2%; +40.1, +13.5, +4.7 and +9.7% by year); held out, January 2024 .. October 2026, +8.5% a year (Sharpe 0.52, worst drawdown 19.5%, beta 0.01, p 0.184), +7.0, +7.8 and +9.3% by year |
-| 017 as 016, tested forward | failed on development as 016 (the same rule and variants); held out forward, 2026-12-01 .. 2028-11-30, recorded by the shadow; informs, decides nothing | as 016 |
-| 018 the crowd faded across coins: all accounts' long/short ratio, staggered, an hour after the close | passed on development (PBO 0.15 over its 4 variants, p after BH 0.011, deflated Sharpe 0.40 against 9 trials, reported); held out, opened once: confirmed | +44.4% a year 2022 .. 2023 (Sharpe from months 1.65, worst drawdown 19.8%; +28.3 and +60.5% by year); held out, January 2024 .. October 2026, +44.4% a year (Sharpe 1.54, worst drawdown 20.2%, beta 0.03, p 0.009), +7.0, +48.9 and +69.8% by year |
-| 019 as 018, tested forward | passed on development as 018; held out forward, 2026-12-01 .. 2028-11-30, recorded by the shadow | as 018 |
-| 020 019's rule and 017's as one book, 39% and 61%, each part to the same volatility over 2022 .. 2023 | failed on development: PBO 0.64 over its 2 variants, the book or the crowd, the carry and the trend in equal shares (Sharpe from months 1.96 and 1.55); p after BH 0.0084, deflated Sharpe 0.99 against 4 trials, reported; held out forward, 2026-12-01 .. 2028-11-30, recorded by the shadow; informs, decides nothing | +21.9% a year 2022 .. 2023 (Sharpe from months 1.96, worst drawdown 7.7%, beta -0.01, up in 75% of months; +14.2 and +29.5% by year), its weights from those days; over 2024 .. 2026, seen, +22.6% (1.72, worst drawdown 12.6%), against 1.65 and 1.54 for the crowd alone |
-| 021 019 held to BTC's implied volatility, its positions scaled by min(1, 60.54 / DVOL at the close before) | passed on development (PBO 0.10 over its 4 variants, p after BH 0.0068, deflated Sharpe 1.00 against 3 trials, reported); held out forward, 2026-12-01 .. 2028-11-30, recorded by the shadow | +42.3% a year 2022 .. 2023 (Sharpe from months 1.73, worst drawdown 14.3%, beta 0.02, up in 63% of months; +24.1 and +60.6% by year), against +44.4% (1.65, worst drawdown 19.8%) for 019's rule as written; its weights come from those years |
 
 The order flow forecasts the next seconds and volatility forecasts the size of the next
 moves, both out of sample; neither pays its fees, the maker's (Strategy above) or the
-taker's (007). The carry is paid after fees, but since 2022 at about the rate of US
-Treasury bills (`carry-report`), with the exchange's risk and the short leg's margin on top.
+taker's (007).
 
-009's confirmation does not hold up. Its rule rebalances every 7 days from the period's
-first day, and nothing fixed which day of the week that is; the held-out run began on a
-Monday. The same rule over the same held-out period [backtest, 2024-01-01 .. 2026-10-31],
-rebalanced on each of the other days: Tuesday +56.3% a year (p 0.020), Wednesday +34.9%
-(0.074), Thursday +26.1% (0.161), Friday +20.5% (0.252), Saturday +6.8% (0.404), Sunday
-+4.7% (0.434); rebalanced daily, which no weekday decides, +31.2% (0.145). Two days of seven
-clear 5%, and the mean of the seven is +28% a year at a Sharpe ratio near 0.7 with
-drawdowns near half the capital: carry across coins earned something out of sample, but
-not distinguishably from noise over 34 months, and its verdict was set by the day it
-happened to start on. The verdict stays as recorded; the lesson goes into the next
-hypothesis: a rule held for several days is run as that many staggered portfolios, one
-rebalanced each day, so that no start day decides it.
-
-A fix of 2026-11-22: the trailing means (a coin's funding over 7 days, its volume over 30)
-were differences of a running sum, whose rounding carried everything summed before it, so
-that a coin's carry differed in its last bits (about 3e-17) with the first day loaded. Many
-coins sit on Binance's default funding rate, tied at the 20% cut, and those bits picked
-which of them got in: 011's rule at the close over 2024 .. 2026 made +28.3% a year loaded
-from 2024 and +26.5% loaded from 2020 [backtest], and the shadow, loading a few weeks back,
-would not have held what a final run holds. Each window is now summed on its own and carry
-rounded at 1e-12, where no two rates differ: rates tied in any order tie exactly, and a tie
-at the cut is left out, as the rules say. Run again on the development years: 009 passed
-(PBO 0.16, deflated Sharpe 0.38), 010 failed as before (PBO 0.55), 011 passed (PBO 0.03,
-deflated Sharpe 0.76, p after Benjamini-Hochberg 0.0148); 011's rule at the close, +29.2% a
-year (it was +31.7%). 009's held-out record was computed before the fix and stays as it was
-opened.
-
-The carry's days, at the close [backtest]: up on 51% of them before 2024 and 52% after, a
-day's mean about +0.08% in both, its spread 1.16% and then 2.11%. The same edge in twice the
-noise, and the noise is a few coins squeezed: a short in MYXUSDT lost 18.6% of the capital
-in a day (up 301%), a long in ALPACAUSDT made 18.7% (up 505%); without its 5 best and 5
-worst coins the rule made +69% of its +80% summed over 2024 .. 2026 (counted before the
-fix). Its gains came in
-spells (late 2020 into 2021, November 2024 into January 2025), with years between them
-nearly flat: two years forward can fall on a flat one, which is why not confirmed will mean
-not shown.
-
-What a floor and a filter would have done, before 013 was written [backtest, 011's rule an
-hour after the close, Sharpe from months; 2024 .. 2026 seen, so what happened, not a test]:
-isolated margin of the position's size 0.86 on the development years and 0.68 after them,
-against 1.26 and 0.65 without; of 1.5, 2 and 3 times it 0.91, 1.23, 1.26 and 0.53, 0.52,
-0.59, each liquidation taking that many times the weight. Sold at a loss of half the
-weight, 1.16 and 0.97; of all of it, 1.27 and 0.89. Trading only when the spread between
-the longs' and the shorts' funding is wide (5.6 bp of the capital a day or more), 1.41 on
-the development years and 0.16 after them: their thirds of the spread paid 0.3, 9.9 and
-15.0 bp a day, and after them 15.7, 0.5 and 4.7. The best filter on the years it was cut on
-was the worst on the years after, which is what writing a hypothesis down first is for.
-BTC's trend over 30 days split the days no better: the carry paid in both before 2024 and
-lost 7.5 bp a day with BTC down after it.
-
-The same carry on a second exchange [backtest, a rough look, not a hypothesis: Bybit's USDT
-perpetuals on coins from `fetch_bybit.py`, 011's rule at the close, 2024-03-06 .. 2026-10-31,
-years already seen on Binance]: +16.9% a year at 9 bp a round trip (Sharpe from months 0.46,
-p 0.248, worst drawdown 55.8%), +16.4% at Bybit's taker fee of 11 bp, against +32.3% (0.84,
-p 0.100, 42.5%) on Binance over the same days. Their days correlate at 0.76, and the coins
-both hold rank alike by carry (0.88): one trade, not a second confirmation of it. Crossed,
-Binance's picks held at Bybit's returns made +18.6% and Bybit's at Binance's +22.2%. Of the
-13.7 points a year Binance's picks lose at Bybit's returns, 9.3 are coins Bybit gives no
-bars for on most of the days they were held (not listed there, or under another name;
-small coins shorted on Binance, SKYAI, PLAY, BULLA and AGT the largest), the rest the prices
-and funding of the coins both list. By leg, the funding received was nearly the same, +59%
-of the capital a year on Binance and +56% on Bybit, nearly all of it paid to the longs,
-whose prices cost 64% a year on both; the shorts' prices made +39% and +26%. In those years
-the carry earned as a short of the coins paying the most funding, not by the funding it
-collected; and Binance's +34.5% a year before costs came from ten of the 400 coins it held
-(+41.4; the other 390, -6.9), ALPACA, SIREN, GOAT, PIPPIN and RIVER the largest. What two
-years forward show of 011 will turn on a few such coins.
-
-Strategies besides the carry, a rough look at the development years only (2020 .. 2023)
-[backtest]. A trend on BTC and ETH, the whole capital on the sign of the last 20, 60 or 120
-days: +38.9 to +64.7% a year at Sharpe from months 0.58 to 1.11, worst drawdowns 67 to 105%;
-the three averaged, +48.8% (0.97, 55.1%); each coin held to 20% volatility over its last 30
-days, +17.0% (1.10, 16.1%), correlated with 011 at -0.13, and half in it and half in 011,
-1.44 where 011 alone made 1.27: written as 016 and 017. New listings shorted against the
-universe: +69.5% a year (1.12) over their first 30 days, +3.5% over days 8 to 60, -3.5% over
-days 31 to 90: their first week and its squeezes (worst day -19.8%); not written. Long a
-coin on the exchange where its funding was lower and short it on the other, Binance against
-Bybit: +0.3 to +0.9% a year, the gap having shrunk from 7.4 bp a day in 2020 to 1.6 in 2023.
-Topology, after Gidea and Katz (the Vietoris-Rips persistence of the last 50 days' returns
-of 7 coins): its numbers foretold the next 30 days' drawdown and volatility (rank
-correlation 0.28 to 0.47) no better than the volatility itself (0.47 and 0.52); each window
-scaled to its spread, its shape alone, nothing (-0.15 to +0.03); and halving 011 when one was
-high lowered 011's Sharpe every time. On daily returns, the topology measured their size.
-
-Binance's quarterly futures over the development years, from 2021 when the archive's begin
-[backtest]: their basis over spot averaged +17.9% a year in 2021 (ETH +19.4%), +2.4% in
-2022 and +6.4% in 2023; short the future and long spot, half the capital each, +1.3% a year
-(ETH +1.6%), nearly all of it 2021; over the perpetual instead of spot, -2 to -3%, its funding
-taking more than the basis gave. Not written: 008 is the same idea, better. Positioning,
-faded across the universe [backtest, at the close, the files covering most coins from
-December 2021]: all accounts' long/short ratio held 7 days +28.2% a year (Sharpe from months
-1.31, p 0.003, worst drawdown 20.5%, correlated with 011 at +0.21), held 1 day +33.1% (1.18),
-2021 +3.6, 2022 +31.4, 2023 +59.2%; the top traders' ratio +4.3% (0.72); open interest over
-7 days -5.1%; the takers' ratio -9.2%, though its rank IC was -0.069: the coins taken
-aggressively went on up in the body of the cross-section, not in its tails. Written as 018
-and 019.
-
-Inside 018, over its held-out years once opened [backtest, 2024 .. 2026]: the coins it
-trades had a median daily volume of $180M (the 5th percentile $51M), a trade at $10M of
-capital a median 0.04% of its coin's day (0.27% at the 99th percentile); with a square-root
-impact (the coin's daily volatility times the square root of the trade over its day's
-volume) on top of the 9 bp, +41.7% a year at $1M, +36.1% at $10M, +18.1% at $100M, half of
-it gone near $75M. Its result was narrow: 168 of the 398 coins it held made money, half of
-it came from three (MYX, AKE, LAB), and without its best five coins it made +5.1% a year,
-without its best ten -16.9%; before costs, its long half, the coins the crowd shorted, made
-+36.8% a year over half the market, its short half +9.5%: mostly squeezes caught. Its
-development years were the same in kind (TRB a quarter of it). The strategies written so far
-as one book, an hour after the close [backtest; 2024 .. 2026 seen for every one of them]:
-the crowd and the trend on BTC and ETH moved apart (correlation of their days -0.00 over
-2022 .. 2023, +0.04 over 2024 .. 2026), the crowd and the carry less so over 2022 .. 2023
-(+0.32), the crowd and momentum not (+0.40, +0.32). Of four books weighted from 2022 ..
-2023's volatilities alone, the crowd, the carry and the trend in equal shares, each to the
-same volatility, or each the same share of the risk, or the crowd and the trend each to the
-same volatility, only the last was above the crowd alone in Sharpe over both periods (1.96
-and 1.72 against 1.65 and 1.54), at half its return; its return over its worst drawdown was
-above the crowd's over 2022 .. 2023 and below it over 2024 .. 2026. Within the noise of
-those years; written as 020, to be tested on days no one has seen.
-
-018 held to a volatility, on its development years only [backtest, 2022 .. 2023, an hour
-after the close, the resizing paid at 4.5 bp a unit]: its positions scaled each day by its
-daily volatility over those two years over its own over the last 30 days, never above 1, the
-form fixed before the look (a mean scale of 0.93, resizing 0.12% a year), took its Sharpe
-ratio from months from 1.65 to 1.62 and a year's return over its worst drawdown from 2.24 to
-2.02. Over 20 or 60 days it made 1.68 and 1.66, up to twice its size 1.60, and the market's
-volatility instead of its own 1.76 (2.74), the best of five, seen after. Its worst drawdown,
-2022-04-30 .. 2022-07-03, was the same in every one: it began on calm days, and the scaling
-came only after the losses. Not written: the crowd's losses come in jumps, not after its
-volatility has risen, and its size is the lever.
-
-The options market's implied volatility, on 018's development years only [backtest, 2022 ..
-2023, an hour after the close, the resizing paid at 4.5 bp a unit]: Deribit's DVOL, at each
-close, foretold BTC's realized volatility over the next 30 days better than the last 30
-days' did (rank correlation +0.50 against +0.28), standing above it by 9.4 points on
-average. 018 held to it, its positions scaled by min(1, DVOL's median over the two years
-over DVOL at the close before), the form fixed before the look: +42.3% a year, Sharpe from
-months 1.73, worst drawdown 14.3%, against +44.4%, 1.65 and 19.8% as written. ETH's DVOL
-1.69 (14.8%), up to twice its size 1.68 (14.3%), and half its size for 5 days after DVOL
-rose 20% in 5, 1.97 (12.6%), the best, found after. Every one took the worst drawdown down
-to 2022-04-30 .. 2022-05-15: after LUNA's fall DVOL stood high, and the size was down when
-June's came; it had not seen LUNA's coming. One episode in two years; written as 021, tested
-forward.
-
-After a liquidation, on the development years only [backtest, 2022 .. 2023, 187 coins, hour
-by hour]: a coin of the day's universe that fell 3 of its hourly volatilities in an hour
-while its open interest fell 2% or more inside it (sellers forced out, not new ones in),
-bought at the next hour's open and held 12 hours against the universe in equal weights, 9 bp
-a round trip for each, the form fixed before the look: -16.4 bp an event over 1,364 a year
-(41% up, t -2.9 by day), a book of them -12.7% a year; before its costs it went with the
-market (about +2 bp). Unhedged, the same events made up to +53.5 bp each over 24 hours
-(Sharpe from months 1.25), but that was the market's own bounce, 2022 +10.3% and 2023
-+73.3%, its t at most 1.3. Falls with open interest down did better than falls without, not
-by enough to pay; the mirror, short after a rise with open interest down, made nothing. 25
-settings looked at; not written.
-
-016 failed on development by its variants, not its rule: BTC and ETH or BTC alone did near
-the same, and of two variants near the same either is the better on a given half of the
-months by chance, so that PBO sits near 0.5 and a bar of 0.5 fails about half of them. A
-hypothesis's variants are to differ in what they do, as 011's weekly and daily rebalances
-do (its PBO 0.03). Held out, the trend made half its development Sharpe (0.52 from 1.10)
-and was up in each of its three years, as the carry made about half of its own over the
-same years: neither is told from noise over 34 months.
-
-020 failed the same way though its two variants differed in what they did: over 2022 ..
-2023 the book of the crowd and the trend had a Sharpe ratio from months of 1.96 and the book
-of the crowd, the carry and the trend 1.55, and still, split into halves of its months, the
-better over one half was the worse over the other more often than not (PBO 0.64): 24 months
-do not tell two books holding the same crowd apart. That variants differ in what they do is
-needed, not enough. Its parts are tested forward on their own (017, 019); its forward record
-informs, decides nothing.
-
-018, the crowd faded, held out over 2024 .. 2026: +44.4% a year at a Sharpe from months of
-1.54 (1.65 on its development years), up in each year (+7.0, +48.9 and +69.8%), worst
-drawdown 20.2%, beta 0.03, p 0.009: confirmed, and the first rule across coins here whose
-held-out years kept what its development years showed, where the carry and the trend kept
-half. It is one test; on development its deflated Sharpe (0.40 against 9 trials spread from
--1.41 to +1.65) said its best might be luck, and those years were two. 019 tests it forward,
-and the shadow records it, from the API's readings at a close whose file is not out yet.
+Hypotheses 008 on are trading rules written with the kinds above, `carry` and `xsection`;
+they, their records and what they found are kept in a private repository. A record of one
+says which commit of that repository the hypothesis was written in and which of marketlab's
+commits ran it, and its Benjamini-Hochberg family counts every hypothesis, these seven
+included.
 
 Erratum: the comment in `experiments/007-flow-beats-cost.yaml` calls the days of
 Tardis.dev's recording futures days. They are Binance spot BTCUSDT. The hypothesis is left
@@ -1148,36 +923,33 @@ whole (a volume of 100, then 1.5) would otherwise fail the read.
 P&L down: by year (with the IC), by leg into price and funding, the largest contributions
 of one coin on one day, the net without the ten best of them, and the next day's mean and
 median return in each fifth of the signal, which is where a rank IC and a P&L of opposite
-signs part. The first run, on the coins listed in 2026 only [backtest, 2020 .. 2023]:
-carry rebalanced daily +55.9% a year net, monthly Sharpe 1.83; momentum over 7 days
-+49.8% with a rank IC of -0.040; the last day's reversal -27.8% with a rank IC of +0.037.
-Momentum earning with a negative IC, and the reversal losing with a positive one, says the
-P&L comes from the tails of the cross-section, not from its body; whether that is a few
-coin-days, and how much of it the missing coins would take back, is what the breakdown and
-the archive are for. With the gone coins in [backtest, 2020 .. 2023]: carry daily +46.2%
-(Sharpe 1.50), carry weekly +36.4% (1.42), momentum over 7 days +57.0% (1.66), the
-reversal -36.2%; without the ten best coin-days +29.1%, +20.2% and +43.1%. Carry earns
-its funding steadily (+27.4% a year, both legs) and its price leg from the tails: in every
-fifth of the signal the median next day is 0 bp or below while the mean rises from 1.5 to
-31.9 bp; momentum's top fifth has a mean of +40.5 bp and a median of -40.5 bp. Two checks
+signs part: a P&L made in the tails of the cross-section, not in its body. Two checks
 follow the breakdown: the portfolio's beta to the universe (equal weights) and its net less
 beta times it, and the same portfolio decided a day late (the day before's signal and
 universe), which shows how much of it rests on trading at the very close its signal was
-read at. With them in [backtest, 2020 .. 2023]: carry weekly 0.00 and +33.4% a day late,
-carry daily 0.02 and +44.1%, momentum over 7 days -0.04 and +30.2% (from +56.1%): its money
-is in the first day after the signal.
+read at.
 
-How much of it is in the first hours, hourly bars say. `--list-universe FILE` writes every
-perpetual ever in the universe (`--list-coins FILE`, every perpetual on a coin under the
-data); `python scripts/fetch_hourly.py --symbols-file FILE --start
-2020-01-01 --end 2023-12-31` downloads their hourly klines from the archive (each monthly
-file checked against its checksum, under `um/klines/<SYMBOL>/1h/`) for the months in which
-each has daily bars; and `--hours 0 1 2 4 8 --hour-rules mom7:1 carry:7` trades each rule,
-decided at the daily close as ever, that many hours later, at the open of that hour's bar,
-held to the same hour after its next rebalance, the funding settled from that hour on: its
-net a year, Sharpe from months, and the share of its positions with an hour bar at both
-ends of the day. No hour bar after 2023-12-31 is read: a month's file after it is not
-opened, and the last development day, whose trading hour falls in 2024, returns nothing.
+The trailing means (a coin's funding over 7 days, its volume over 30) are each summed over
+their own window: as differences of a running sum, whose rounding carries everything summed
+before it, a coin's carry differed in its last bits (about 3e-17) with the first day loaded,
+and many coins sit on Binance's default funding rate, tied at the 20% cut, so that those
+bits picked which of them got in, and the shadow, loading a few weeks back, would not have
+held what a held-out run holds. Carry is also rounded at 1e-12, where no two rates differ:
+rates tied in any order tie exactly, and a tie at the cut is left out, as the rules say
+(fixed 2026-11-22).
+
+How much of a rule's money is in the first hours after the close, hourly bars say.
+`--list-universe FILE` writes every perpetual ever in the universe (`--list-coins FILE`,
+every perpetual on a coin under the data); `python scripts/fetch_hourly.py --symbols-file
+FILE --start 2020-01-01 --end 2023-12-31` downloads their hourly klines from the archive
+(each monthly file checked against its checksum, under `um/klines/<SYMBOL>/1h/`) for the
+months in which each has daily bars; and `--hours 0 1 2 4 8 --hour-rules mom7:1 carry:7`
+trades each rule, decided at the daily close as ever, that many hours later, at the open of
+that hour's bar, held to the same hour after its next rebalance, the funding settled from
+that hour on: its net a year, Sharpe from months, and the share of its positions with an
+hour bar at both ends of the day. No hour bar after 2023-12-31 is read: a month's file after
+it is not opened, and the last development day, whose trading hour falls in 2024, returns
+nothing.
 
 `--staggered` runs a rule held for N days as N portfolios with an N-th of the capital
 each, started on N consecutive days, so that one is rebalanced every day: once all are in,

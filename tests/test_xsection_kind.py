@@ -1,6 +1,6 @@
 """Hypotheses of the `xsection` kind: a planted carry passes and is confirmed once, none
 where there is none; the development run reads no held-out day; the specification checked;
-the committed hypothesis 009; the whole of it through the command."""
+the whole of it through the command."""
 
 import zipfile
 from pathlib import Path
@@ -162,19 +162,6 @@ def test_bad_specifications_are_refused(tmp_path):
     assert r.verdict == "insufficient data"
 
 
-def test_the_committed_hypothesis_loads():
-    root = Path(__file__).resolve().parents[1] / "experiments"
-    spec = xk.load_spec(root / "009-xsection-carry.yaml")
-    assert spec.primary == xk.Rule("carry", 7, 50, 0.2)
-    assert [v.hold for v in spec.variants] == [7, 1] and len(spec.trials) == 7
-    assert (spec.first, spec.last) == ("2020-01-01", "2023-12-31")
-    assert (spec.holdout_first, spec.holdout_last) == ("2024-01-01", "2026-10-31")
-    assert spec.round_trip_bp == 9.0 and spec.min_positive_years == 2
-    from marketlab.cli import kind_of
-
-    assert kind_of(root / "009-xsection-carry.yaml") == "xsection"
-
-
 def test_end_to_end_through_the_command(tmp_path, capsys):
     from test_experiment import git
 
@@ -231,17 +218,6 @@ def test_a_rule_traded_hours_after_the_close(tmp_path):
     assert rec["rule"].endswith(", traded 4 h after the close")
 
 
-def test_the_committed_momentum_hypothesis_loads():
-    root = Path(__file__).resolve().parents[1] / "experiments"
-    spec = xk.load_spec(root / "010-xsection-momentum.yaml")
-    assert spec.primary == xk.Rule("mom7", 1, 50, 0.2, 1)
-    assert [(v.signal, v.hold, v.hours) for v in spec.variants] == [
-        ("mom7", 1, 1), ("mom7", 7, 1), ("mom30", 1, 1)]  # fmt: skip
-    assert len(spec.trials) == 7 and all(t.hours == 1 for t in spec.trials)
-    assert (spec.holdout_first, spec.holdout_last) == ("2024-01-01", "2026-10-31")
-    assert spec.min_dsr is None and spec.min_positive_years == 2
-
-
 def test_a_staggered_rule():
     text = SPEC.replace("q: 0.2}", "q: 0.2, staggered: true}")
     import tempfile
@@ -258,18 +234,6 @@ def test_a_staggered_rule():
                    d / "results-plain", prov=PROV)  # fmt: skip
     assert r.table[0]["annual_pct"] != plain.table[0]["annual_pct"]
     assert r.table[1] == plain.table[1]  # the daily variant is the same
-
-
-def test_the_committed_forward_carry_loads():
-    root = Path(__file__).resolve().parents[1] / "experiments"
-    spec = xk.load_spec(root / "011-xsection-carry-forward.yaml")
-    assert spec.primary == xk.Rule("carry", 7, 50, 0.2, 1, True)
-    assert spec.primary.name == ("carry, every 7 days, top 50, 20% a side, as 7 staggered "
-                                 "portfolios, traded 1 h after the close")  # fmt: skip
-    assert [(v.hold, v.staggered) for v in spec.variants] == [(7, True), (1, False)]
-    assert len(spec.trials) == 7 and all(t.hours == 1 for t in spec.trials)
-    assert (spec.holdout_first, spec.holdout_last) == ("2026-12-01", "2028-11-30")
-    assert spec.min_dsr is None and spec.min_positive_years == 2
 
 
 def test_a_rule_on_isolated_margin(tmp_path):
@@ -307,22 +271,6 @@ def test_a_rule_on_isolated_margin(tmp_path):
         xk.final(spec, tmp_path / "d", tmp_path / "results", prov=PROV)
 
 
-def test_the_committed_isolated_carry_loads():
-    root = Path(__file__).resolve().parents[1] / "experiments"
-    spec = xk.load_spec(root / "012-xsection-carry-isolated.yaml")
-    assert spec.primary == xk.Rule("carry", 7, 50, 0.2, 1, True, 0.05)
-    assert spec.primary.name == ("carry, every 7 days, top 50, 20% a side, as 7 staggered "
-                                 "portfolios, traded 1 h after the close, each position on "
-                                 "isolated margin (maintenance 5.0%)")  # fmt: skip
-    assert [(v.hold, v.staggered, v.isolated) for v in spec.variants] == [
-        (7, True, 0.05), (1, False, 0.05)]  # fmt: skip
-    eleven = xk.load_spec(root / "011-xsection-carry-forward.yaml")
-    assert spec.trials[1] == eleven.primary  # 011 itself among the trials
-    assert len(spec.trials) == 10 and sum(t.isolated is None for t in spec.trials) == 8
-    assert (spec.holdout_first, spec.holdout_last) == (eleven.holdout_first, eleven.holdout_last)
-    assert spec.min_dsr is None and spec.min_positive_years == 2 and spec.max_abs_beta == 0.3
-
-
 def test_a_rule_with_a_stop(tmp_path):
     text = SPEC.replace("q: 0.2}", "q: 0.2, stop: 1}").replace(
         "variants:\n  - {hold: 1}", "variants:\n  - {stop: null}")  # fmt: skip
@@ -344,22 +292,6 @@ def test_a_rule_with_a_stop(tmp_path):
     tight = xk.load_spec(spec_file(tmp_path, text.replace("stop: 1}", "stop: 0.01}"), "035-t.yaml"))
     r = xk.run(tight, tmp_path / "d", tmp_path / "r2", prov=PROV)
     assert abs(r.table[0]["annual_pct"] - r.table[1]["annual_pct"]) > 1
-
-
-def test_the_committed_carry_with_a_stop_loads():
-    root = Path(__file__).resolve().parents[1] / "experiments"
-    spec = xk.load_spec(root / "013-xsection-carry-stop.yaml")
-    assert spec.primary == xk.Rule("carry", 7, 50, 0.2, 1, True, None, 1.0)
-    assert spec.primary.name.endswith("traded 1 h after the close, each position sold once it "
-                                      "has lost its weight")  # fmt: skip
-    assert [(v.hold, v.staggered, v.stop) for v in spec.variants] == [(7, True, 1.0),
-                                                                      (1, False, 1.0)]  # fmt: skip
-    eleven = xk.load_spec(root / "011-xsection-carry-forward.yaml")
-    twelve = xk.load_spec(root / "012-xsection-carry-isolated.yaml")
-    assert spec.trials[1] == eleven.primary and twelve.primary in spec.trials
-    assert len(spec.trials) == 12 and all(t.hours in (0, 1) for t in spec.trials)
-    assert (spec.holdout_first, spec.holdout_last) == (eleven.holdout_first, eleven.holdout_last)
-    assert spec.min_dsr is None and spec.min_positive_years == 2 and spec.max_abs_beta == 0.3
 
 
 def test_a_rule_split_among_hours(tmp_path):
@@ -395,21 +327,6 @@ def test_a_rule_split_among_hours(tmp_path):
         xk.final(spec, tmp_path / "d", tmp_path / "results", prov=PROV)
 
 
-def test_the_committed_carry_split_among_hours_loads():
-    root = Path(__file__).resolve().parents[1] / "experiments"
-    spec = xk.load_spec(root / "014-xsection-carry-hours.yaml")
-    assert spec.primary == xk.Rule("carry", 7, 50, 0.2, 1, True, None, None, (1, 9, 17))
-    assert spec.primary.name.endswith("as 7 staggered portfolios, its capital split evenly among "
-                                      "1, 9 and 17 h after the close")  # fmt: skip
-    assert [(v.hold, v.split) for v in spec.variants] == [(7, (1, 9, 17)), (1, (1, 9, 17))]
-    eleven = xk.load_spec(root / "011-xsection-carry-forward.yaml")
-    thirteen = xk.load_spec(root / "013-xsection-carry-stop.yaml")
-    assert spec.trials[1] == eleven.primary and thirteen.primary in spec.trials
-    assert len(spec.trials) == 13 and all(t.split == () for t in spec.trials[1:])
-    assert (spec.holdout_first, spec.holdout_last) == (eleven.holdout_first, eleven.holdout_last)
-    assert spec.min_dsr is None and spec.min_positive_years == 2 and spec.max_abs_beta == 0.3
-
-
 def test_a_rule_short_against_the_rest(tmp_path):
     planted(tmp_path / "d", True, seed=1)
     text = SPEC.replace("rule: {signal: carry, hold: 7, top: 20, q: 0.2}",
@@ -430,18 +347,3 @@ def test_a_rule_short_against_the_rest(tmp_path):
     assert np.allclose(got.net, want[start:], rtol=0, atol=1e-15)
     eleven = xk.follow(p, spec.variants[2], spec.first, 9.0, {})
     assert not np.allclose(got.net, eleven.net) and got.names > eleven.names
-
-
-def test_the_committed_carry_short_against_the_rest_loads():
-    root = Path(__file__).resolve().parents[1] / "experiments"
-    spec = xk.load_spec(root / "015-xsection-carry-short.yaml")
-    assert spec.primary == xk.Rule("carry", 7, 50, 0.2, 1, True, None, None, (), "rest")
-    assert spec.primary.name == ("carry, every 7 days, top 50, short 20% against the rest, as 7 "
-                                 "staggered portfolios, traded 1 h after the close")  # fmt: skip
-    assert [(v.hold, v.long) for v in spec.variants] == [(7, "rest"), (1, "rest")]
-    before = [xk.load_spec(f).primary for f in sorted(root.glob("01[1-4]-xsection-*.yaml"))]
-    assert len(before) == 4 and all(r in spec.trials for r in before)
-    assert len(spec.trials) == 14 and all(t.long == "picked" for t in spec.trials[1:])
-    eleven = xk.load_spec(root / "011-xsection-carry-forward.yaml")
-    assert (spec.holdout_first, spec.holdout_last) == (eleven.holdout_first, eleven.holdout_last)
-    assert spec.min_dsr is None and spec.min_positive_years == 2 and spec.max_abs_beta == 0.3

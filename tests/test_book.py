@@ -3,7 +3,6 @@ their shares of the capital, in a run, in the held-out run and in the shadow."""
 
 import json
 from dataclasses import replace
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -140,21 +139,3 @@ def test_a_book_s_held_out_run_checks_every_part_s_hour_bars(tmp_path):
     rec = xk.final(spec, tmp_path / "d", tmp_path / "results", prov=PROV)
     assert rec["rule"].startswith("a book: 50% in rev1, every 1 days, top 10")
     assert json.loads((tmp_path / "results" / f"{spec.slug}.holdout.json").read_text())
-
-
-def test_the_committed_book_loads():
-    root = Path(__file__).resolve().parents[1] / "experiments"
-    spec = xk.load_spec(root / "020-book-crowd-trend.yaml")
-    crowd = xk.load_spec(root / "019-xsection-crowd-forward.yaml").primary
-    trend = xk.load_spec(root / "017-trend-btc-eth-forward.yaml").primary
-    eleven = xk.load_spec(root / "011-xsection-carry-forward.yaml")
-    assert spec.primary.parts == ((crowd, 0.39), (trend, 0.61))
-    assert [tuple(r for r, _ in v.parts) for v in spec.variants] == [
-        (crowd, trend), (crowd, eleven.primary, trend)]  # fmt: skip
-    assert len(spec.trials) == 4 and all(t.signal == "book" for t in spec.trials)
-    assert [round(w, 2) for _, w in spec.trials[2].parts] == [0.27, 0.31, 0.42]
-    assert [round(w, 2) for _, w in spec.trials[3].parts] == [0.24, 0.30, 0.46]
-    assert (spec.first, spec.last) == ("2022-01-01", "2023-12-31")
-    assert (spec.holdout_first, spec.holdout_last) == (eleven.holdout_first, eleven.holdout_last)
-    assert xk.history([spec.primary]) == 120 + 30 + 10
-    assert spec.min_dsr is None and spec.min_positive_years == 2 and spec.max_abs_beta == 1.0

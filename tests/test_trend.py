@@ -1,10 +1,8 @@
 """A trend on named coins: its direction and size worked out by hand, a coin without what it
 needs holding nothing; as a hypothesis, the specification checked, the held-out run reading
-the days its lookbacks need before its first, the shadow deciding what that run holds, and
-the committed 016 and 017."""
+the days its lookbacks need before its first, and the shadow deciding what that run holds."""
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -133,17 +131,3 @@ def test_a_trend_as_a_hypothesis(tmp_path):
     assert d.weights == pytest.approx({every.symbols[j]: h[i + 1, j]
                                        for j in np.flatnonzero(h[i + 1])})  # fmt: skip
     assert set(d.weights) == {"C00USDT", "C01USDT"} and d.trade_at == "2024-03-11T00:00+00:00"
-
-
-def test_the_committed_trends_load():
-    root = Path(__file__).resolve().parents[1] / "experiments"
-    a = xk.load_spec(root / "016-trend-btc-eth.yaml")
-    b = xk.load_spec(root / "017-trend-btc-eth-forward.yaml")
-    rule = xk.Rule("trend", 1, 50, 0.2, 1, False, None, None, (), "picked",
-                   ("BTCUSDT", "ETHUSDT"), (20, 60, 120), "coin", 0.2, 30)  # fmt: skip
-    assert a.primary == b.primary == rule and a.trials == b.trials and a.variants == b.variants
-    assert (a.holdout_first, a.holdout_last) == ("2024-01-01", "2026-10-31")
-    assert (b.holdout_first, b.holdout_last) == ("2026-12-01", "2028-11-30")
-    assert len(a.trials) == 12 and sum(t.hours == 0 for t in a.trials) == 8
-    assert [v.coins for v in a.variants] == [("BTCUSDT", "ETHUSDT"), ("BTCUSDT",)]
-    assert a.max_abs_beta == 1.0 and a.min_positive_years == 2 and a.min_dsr is None

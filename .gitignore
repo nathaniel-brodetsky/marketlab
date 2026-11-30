@@ -8,3 +8,8 @@ __pycache__/
 .cache/
 /binance-data/
 /bybit-data/
+# kept here, never committed: the private hypotheses, the records and the shadow's
+/lab/
+/results/
+/shadow/
+/runs/

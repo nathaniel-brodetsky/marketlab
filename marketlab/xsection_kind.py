@@ -248,7 +248,7 @@ def load_spec(path: str | Path) -> Spec:
         if hrs and "hours" in d:
             raise ex.ExperimentError(f"{path}: split or hours, not both, in a rule")
         hrs = tuple(sorted(hrs))
-        # long: the picked coins (as 011) or the rest of the universe
+        # long: the picked coins or the rest of the universe
         side = d.get("long", base.long if base else "picked")
         if side not in xs.LONGS:
             raise ex.ExperimentError(f"{path}: long is one of {list(xs.LONGS)}, not {side!r}")
