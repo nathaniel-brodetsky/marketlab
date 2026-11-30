@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import implied as imp
 from . import positioning as pos
 from . import trend as tr
 from . import xsection as xs
@@ -102,6 +103,12 @@ def decide(root: str | Path, spec: xk.Spec, close: str, today: str | None = None
     start = anchor % rule.hold
     held, _, _, _ = xs.holdings(x, inu, start, rule.hold, rule.q, rule.staggered, rule.long)
     w = held[last + 1]
+    if rule.implied:  # held to the options market's implied volatility at this close
+        v = imp.at_closes(root, rule.implied, p.dates, held_out=True)[last]
+        if not np.isfinite(v):
+            raise NotReady(f"no {rule.implied} DVOL at the close of {close} "
+                           f"(scripts/fetch_dvol.py)")  # fmt: skip
+        w = w * min(1.0, rule.implied_target / v)
     return Decision(
         close_date=close,
         trade_at=trade.isoformat(timespec="minutes"),

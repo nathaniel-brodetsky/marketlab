@@ -1830,6 +1830,78 @@ M = [
         "        parts = [(decide(root, replace(spec, primary=r), close, today), w) for r, w in rule.parts[:1]]",
         "the shadow records a book's first part only",
     ),
+    (
+        "marketlab/xsection_kind.py",
+        "    before = np.concatenate([[np.nan], cache[key][:-1]])  # the close before each day",
+        "    before = cache[key]  # the close before each day",
+        "a day held to the DVOL of its own close, not the one before",
+    ),
+    (
+        "marketlab/xsection_kind.py",
+        "    s[start:] = np.minimum(1.0, rule.implied_target / before[start:])",
+        "    s[start:] = rule.implied_target / before[start:]",
+        "a rule held to DVOL taken above its size",
+    ),
+    (
+        "marketlab/xsection_kind.py",
+        "        resize = np.abs(s - _lag1(s)) * np.abs(held).sum(axis=1) * cost_bp / 2 / 1e4",
+        "        resize = 0 * s",
+        "resizing to DVOL for free",
+    ),
+    (
+        "marketlab/xsection_kind.py",
+        "    if gap.any():",
+        "    if False:",
+        "a close without DVOL guessed, not refused",
+    ),
+    (
+        "marketlab/xsection_kind.py",
+        '            if signal == "trend":\n                raise ex.ExperimentError(f"{path}: implied: for a cross-sectional rule only")',
+        '            if False:\n                raise ex.ExperimentError(f"{path}: implied: for a cross-sectional rule only")',
+        "a trend held to DVOL taken",
+    ),
+    (
+        "marketlab/xsection_kind.py",
+        '        tgt = d.get("implied_target", base.implied_target if base and cur else None)',
+        '        tgt = d.get("implied_target")',
+        "a variant without the primary's DVOL target",
+    ),
+    (
+        "marketlab/implied.py",
+        "    if dates and dates[-1] > xs.DEV_END and not held_out:",
+        "    if False:",
+        "DVOL of held-out days read on the development days",
+    ),
+    (
+        "marketlab/implied.py",
+        "            if t < stop:",
+        "            if True:",
+        "DVOL read past the last day asked for",
+    ),
+    (
+        "marketlab/implied.py",
+        "        for h in range(23, -1, -1):  # the hour ending at the close, or the last one before",
+        "        for h in range(24):  # the hour ending at the close, or the last one before",
+        "a close's DVOL its day's first hour",
+    ),
+    (
+        "marketlab/shadow.py",
+        "        w = w * min(1.0, rule.implied_target / v)",
+        "        w = w * 1.0",
+        "the shadow records a rule held to DVOL unscaled",
+    ),
+    (
+        "scripts/fetch_dvol.py",
+        "    old.update(rows)",
+        "    old = dict(rows)",
+        "a fetch of the last weeks drops the hours before",
+    ),
+    (
+        "scripts/fetch_dvol.py",
+        "    if a.end >= today:",
+        "    if a.end > today:",
+        "today's unfinished hours fetched",
+    ),
 ]
 survived = []
 for f, old, new, label in M:

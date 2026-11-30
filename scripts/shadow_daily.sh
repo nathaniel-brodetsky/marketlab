@@ -30,6 +30,11 @@ if ! { python -m marketlab.cli metrics days --data binance-data --from "$since" 
     echo "$(date -u +%FT%TZ) metrics: some failed, see runs/shadow-fetch.log" \
         | tee -a runs/shadow.log
 fi
+# Deribit's implied volatility (DVOL) over the same weeks, for a rule held to it (quick)
+if ! python scripts/fetch_dvol.py --out binance-data --start "$since" --end "$yesterday" \
+        >> runs/shadow-fetch.log 2>&1; then
+    echo "$(date -u +%FT%TZ) dvol: some failed, see runs/shadow-fetch.log" | tee -a runs/shadow.log
+fi
 # the shadow refuses by itself a close whose bars are not there
 python -m marketlab.cli shadow "$@" --data binance-data --close "$yesterday" --catch-up 2>&1 \
     | sed "s/^/$(date -u +%FT%TZ) /" | tee -a runs/shadow.log

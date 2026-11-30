@@ -51,6 +51,7 @@ from scipy import stats
 
 from . import __version__
 from . import experiment as ex
+from . import implied as imp
 from . import positioning as pos
 from . import trend as tr
 from . import xsection as xs
@@ -86,6 +87,10 @@ class Rule:
     window: int = 30
     # signal "book": its rules, each with its share of the capital (the shares add to 1)
     parts: tuple[tuple[Rule, float], ...] = ()
+    # held to the options market's implied volatility: each day's positions scaled by
+    # min(1, implied_target / DVOL of `implied` at the close before), the resizing paid
+    implied: str | None = None
+    implied_target: float = 0.0
 
     @property
     def name(self) -> str:
@@ -111,8 +116,11 @@ class Rule:
             stop = f", each position sold once it has lost {lost}"
         side = (f"short {self.q:.0%} against the rest" if self.long == "rest"
                 else f"{self.q:.0%} a side")  # fmt: skip
+        scaled = (f", held to {self.implied}'s implied volatility (DVOL) against "
+                  f"{self.implied_target:g}, never above its size" if self.implied
+                  else "")  # fmt: skip
         return (f"{self.signal}, every {self.hold} days, top {self.top}, {side}"
-                + tranches + late + margin + stop)  # fmt: skip
+                + tranches + late + margin + stop + scaled)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -279,10 +287,26 @@ def load_spec(path: str | Path) -> Spec:
             if given:
                 raise ex.ExperimentError(f"{path}: {', '.join(given)}: for signal trend only")
             extra = ()
+        # implied: a currency whose DVOL it is held to, or null (in a variant: the primary's off)
+        cur = d.get("implied", base.implied if base else None)
+        tgt = d.get("implied_target", base.implied_target if base and cur else None)
+        if cur is not None:
+            if cur not in imp.CURRENCIES:
+                raise ex.ExperimentError(f"{path}: implied is one of {list(imp.CURRENCIES)} or "
+                                         f"null, not {cur!r}")  # fmt: skip
+            if isinstance(tgt, bool) or not isinstance(tgt, int | float) or not tgt > 0:
+                raise ex.ExperimentError(f"{path}: implied_target is the DVOL it is held to, "
+                                         f"above 0, not {tgt!r}")  # fmt: skip
+            if signal == "trend":
+                raise ex.ExperimentError(f"{path}: implied: for a cross-sectional rule only")
+        elif "implied_target" in d:
+            raise ex.ExperimentError(f"{path}: implied_target without implied")
         r = Rule(signal, int(get("hold")), int(get("top", 50)), float(get("q", 0.2)),
                  hrs[0] if hrs else int(get("hours", 0)), stag and int(get("hold")) > 1,
                  None if iso is None else float(iso),
                  None if cut is None else float(cut), hrs, side, *extra)  # fmt: skip
+        if cur is not None:
+            r = replace(r, implied=cur, implied_target=float(tgt))
         if r.signal not in (*xs.SIGNALS, *pos.SIGNALS, "trend"):
             raise ex.ExperimentError(f"{path}: signal {r.signal!r} is none of "
                                      f"{(*xs.SIGNALS, *pos.SIGNALS, 'trend')}")  # fmt: skip
@@ -401,8 +425,38 @@ def follow(p: xs.Panel, rule: Rule, first: str, cost_bp: float, cache: dict,
         pnl, gross = pnl + pnl_h / len(hours), gross + gross_h / len(hours)
         mkt = mkt + xs.market(inu, r, start) / len(hours)
         priced += float(np.isfinite(r[start:])[on].mean()) if on.any() else float("nan")
+    if rule.implied:
+        s = scale(p, rule, start, cache, root, held_out)
+        resize = np.abs(s - _lag1(s)) * np.abs(held).sum(axis=1) * cost_bp / 2 / 1e4
+        pnl, gross = s * pnl - resize, s * gross
     return Days(p.dates[start:], pnl[start:], gross[start:], mkt[start:],
                 float(np.mean(names)) if names else float("nan"), priced / len(hours))  # fmt: skip
+
+
+def _lag1(s: np.ndarray) -> np.ndarray:
+    return np.concatenate([[1.0], s[:-1]])
+
+
+def scale(p: xs.Panel, rule: Rule, start: int, cache: dict, root: str | Path | None,
+          held_out: bool) -> np.ndarray:  # fmt: skip
+    """Each day's size for a rule held to an implied volatility: min(1, its target / DVOL at
+    the close before, when the day's positions were decided); 1 before `start`. A close
+    without DVOL is refused, not guessed."""
+    if root is None:
+        raise ex.ExperimentError(f"{rule.name}: DVOL is read from a data root")
+    key = ("dvol", rule.implied)
+    if key not in cache:
+        cache[key] = imp.at_closes(root, rule.implied, p.dates, held_out)
+    before = np.concatenate([[np.nan], cache[key][:-1]])  # the close before each day
+    s = np.ones(len(p.dates))
+    gap = ~np.isfinite(before[start:])
+    if gap.any():
+        first = p.dates[start + int(np.argmax(gap)) - 1]
+        raise ex.ExperimentError(
+            f"{rule.name}: no {rule.implied} DVOL at {int(gap.sum())} closes, from {first}: "
+            f"scripts/fetch_dvol.py; nothing was computed or recorded")  # fmt: skip
+    s[start:] = np.minimum(1.0, rule.implied_target / before[start:])
+    return s
 
 
 def _follow_trend(p: xs.Panel, rule: Rule, start: int, cost_bp: float, cache: dict,

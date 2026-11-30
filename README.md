@@ -6,8 +6,8 @@ is read, and judged once on days it has never seen.**
 [![ci](https://github.com/nathaniel-brodetsky/marketlab/actions/workflows/ci.yml/badge.svg)](https://github.com/nathaniel-brodetsky/marketlab/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)
 ![MIT](https://img.shields.io/badge/license-MIT-0b0b0b)
-![hypotheses](https://img.shields.io/badge/hypotheses-20%20written%2C%20failures%20kept-0b0b0b)
-![injected faults](https://img.shields.io/badge/injected%20faults-303%20caught-0b0b0b)
+![hypotheses](https://img.shields.io/badge/hypotheses-21%20written%2C%20failures%20kept-0b0b0b)
+![injected faults](https://img.shields.io/badge/injected%20faults-315%20caught-0b0b0b)
 
 From order books recorded tick by tick by
 [marketrec](https://github.com/nathaniel-brodetsky/marketrec) to the funding of 678
@@ -53,6 +53,7 @@ on which days.
 | 018 | the crowd faded: long the coins all accounts are least long on, short the most | passed development; held out 2024 .. 2026: confirmed, Sharpe 1.54, p 0.009 |
 | 019 | 018's rule tested forward | passed development; tested forward to 2028-11-30 |
 | 020 | 019's rule and 017's trend as one book, 39% and 61% | failed on development: PBO 0.64 over two variants that differ; tested forward to 2028-11-30, informs only |
+| 021 | 019 held to the options market's implied volatility (Deribit's DVOL) | written; tested forward to 2028-11-30 |
 
 The numbers behind each verdict, and what they mean: [What has been found](#what-has-been-found).
 
@@ -785,6 +786,21 @@ the same volatility over 2022 .. 2023 and nothing else, tested forward over 011'
 two years. `tests/test_book.py` weighs a book's days, refuses bad books, opens its held-out
 period with the days its trend part needs and checks each part's hour bars, and has the
 shadow record it.
+A cross-sectional rule may also be held to the options market's implied volatility
+(`implied: BTC` or `ETH`, `implied_target`): each day's positions scaled by min(1, the
+target over DVOL, Deribit's index of the 30-day implied volatility of that coin's options,
+at the close before, when they were decided), the resizing paid at the rule's rate on the
+positions' gross weight; a close without DVOL is refused, not guessed. `python
+scripts/fetch_dvol.py --start 2021-03-01 --end 2023-12-31` downloads it hour by hour from
+Deribit's public API into `deribit/dvol/<CUR>-1h.csv`, merged with what is there, and
+`marketlab/implied.py` reads a day's value as the close of its last hour, nothing of a day
+after 2023-12-31 unless held out and nothing after the last day asked for. The shadow
+fetches the last weeks' each night and scales the weights it records.
+`experiments/021-xsection-crowd-dvol-forward.yaml` is 019 held to BTC's DVOL against 60.54,
+its median over 2022 .. 2023, tested forward. `tests/test_implied.py` reads a close's value
+and nothing it should not, scales a rule by the close before and refuses a gap, opens the
+held-out period and has the shadow decide, fetches pages and merges them against a local
+server.
 `tests/test_trend.py` works a trend's direction and size out by hand, holds nothing without
 a bar at the close or the days a lookback or the volatility needs, checks the
 specification, opens the held-out period with the days its lookbacks need before it, and
@@ -826,7 +842,7 @@ first day sets, as its held-out run does. `--catch-up` also records every close 
 the last one recorded (31 at most), each from the data up to its own close, the time it
 was decided written next to it: a machine that was off catches up. `scripts/shadow_daily.sh
 SPEC ...`, from cron or the systemd user timer in `scripts/systemd/` (00:10 UTC, run at the
-next start if the machine was off; it records 011, 015, 017, 019 and 020, whose positions differ, fetching the last weeks' positioning first), fetches yesterday's bars and funding (`fetch_universe.py` now refuses an
+next start if the machine was off; it records 011, 015, 017, 019, 020 and 021, whose positions differ, fetching the last weeks' positioning and DVOL first), fetches yesterday's bars and funding (`fetch_universe.py` now refuses an
 `--end` of today, whose bar Binance serves while it is still open and which would stay so)
 and records the decisions. `tests/test_shadow.py` checks a decision against what the
 held-out run holds the next day, also between rebalances, and that it is the same with
@@ -859,6 +875,7 @@ Backtests on public data; each verdict as the protocol recorded it in `results/`
 | 018 the crowd faded across coins: all accounts' long/short ratio, staggered, an hour after the close | passed on development (PBO 0.15 over its 4 variants, p after BH 0.011, deflated Sharpe 0.40 against 9 trials, reported); held out, opened once: confirmed | +44.4% a year 2022 .. 2023 (Sharpe from months 1.65, worst drawdown 19.8%; +28.3 and +60.5% by year); held out, January 2024 .. October 2026, +44.4% a year (Sharpe 1.54, worst drawdown 20.2%, beta 0.03, p 0.009), +7.0, +48.9 and +69.8% by year |
 | 019 as 018, tested forward | passed on development as 018; held out forward, 2026-12-01 .. 2028-11-30, recorded by the shadow | as 018 |
 | 020 019's rule and 017's as one book, 39% and 61%, each part to the same volatility over 2022 .. 2023 | failed on development: PBO 0.64 over its 2 variants, the book or the crowd, the carry and the trend in equal shares (Sharpe from months 1.96 and 1.55); p after BH 0.0084, deflated Sharpe 0.99 against 4 trials, reported; held out forward, 2026-12-01 .. 2028-11-30, recorded by the shadow; informs, decides nothing | +21.9% a year 2022 .. 2023 (Sharpe from months 1.96, worst drawdown 7.7%, beta -0.01, up in 75% of months; +14.2 and +29.5% by year), its weights from those days; over 2024 .. 2026, seen, +22.6% (1.72, worst drawdown 12.6%), against 1.65 and 1.54 for the crowd alone |
+| 021 019 held to BTC's implied volatility, its positions scaled by min(1, 60.54 / DVOL at the close before) | written; held out forward, 2026-12-01 .. 2028-11-30, recorded by the shadow | in the rough look before it, 2022 .. 2023, +42.3% a year (Sharpe from months 1.73, worst drawdown 14.3%) against +44.4% (1.65, 19.8%) for 019's rule as written |
 
 The order flow forecasts the next seconds and volatility forecasts the size of the next
 moves, both out of sample; neither pays its fees, the maker's (Strategy above) or the
@@ -993,6 +1010,19 @@ volatility instead of its own 1.76 (2.74), the best of five, seen after. Its wor
 2022-04-30 .. 2022-07-03, was the same in every one: it began on calm days, and the scaling
 came only after the losses. Not written: the crowd's losses come in jumps, not after its
 volatility has risen, and its size is the lever.
+
+The options market's implied volatility, on 018's development years only [backtest, 2022 ..
+2023, an hour after the close, the resizing paid at 4.5 bp a unit]: Deribit's DVOL, at each
+close, foretold BTC's realized volatility over the next 30 days better than the last 30
+days' did (rank correlation +0.50 against +0.28), standing above it by 9.4 points on
+average. 018 held to it, its positions scaled by min(1, DVOL's median over the two years
+over DVOL at the close before), the form fixed before the look: +42.3% a year, Sharpe from
+months 1.73, worst drawdown 14.3%, against +44.4%, 1.65 and 19.8% as written. ETH's DVOL
+1.69 (14.8%), up to twice its size 1.68 (14.3%), and half its size for 5 days after DVOL
+rose 20% in 5, 1.97 (12.6%), the best, found after. Every one took the worst drawdown down
+to 2022-04-30 .. 2022-05-15: after LUNA's fall DVOL stood high, and the size was down when
+June's came; it had not seen LUNA's coming. One episode in two years; written as 021, tested
+forward.
 
 After a liquidation, on the development years only [backtest, 2022 .. 2023, 187 coins, hour
 by hour]: a coin of the day's universe that fell 3 of its hourly volatilities in an hour

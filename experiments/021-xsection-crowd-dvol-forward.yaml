@@ -1,0 +1,85 @@
+# Written on 2026-11-30, before any of its held-out days exist: they are the two years from
+# 2026-12-01, tested forward as 011's to 020's. Everything up to 2026-10-31 has been seen,
+# 018's days among it.
+#
+# 018 (019's rule) makes its money in jumps and loses it in jumps: its worst drawdown over
+# its development years, 2022-04-30 .. 2022-07-03, -19.8%, began on calm days. Held to its own
+# volatility over the last 30 days it did no better (its Sharpe ratio from months 1.62 against
+# 1.65; README, "018 held to a volatility"): the scaling came after the losses. The options
+# market looks ahead. A rough look at the development years only (2022 .. 2023, nothing after
+# them read; Deribit's DVOL, BTC's and ETH's 30-day implied volatility, a year, at each
+# close; scripts/fetch_dvol.py) [backtest, an hour after the close, 9 bp, the resizing paid
+# at 4.5 bp a unit; a year, Sharpe from months, worst drawdown, a year over it]:
+#
+#   BTC's realized volatility over the next 30 days, rank correlation: with DVOL +0.50, with
+#   the last 30 days' +0.28 (DVOL above it by 9.4 points on average)
+#
+#   018 as written                                     +44.4%  1.65  19.8%  2.24
+#   held to BTC's DVOL, never above 1 (the primary)    +42.3%  1.73  14.3%  2.97
+#   held to ETH's DVOL, never above 1                  +41.4%  1.69  14.8%  2.79
+#   held to BTC's DVOL, up to 2                        +52.9%  1.68  14.3%  3.70
+#   half for the 5 days after DVOL rose 20% in 5       +47.8%  1.97  12.6%  3.80
+#
+# The primary was written down before that look: positions scaled each day by
+# min(1, 60.54 / BTC's DVOL at the close before), 60.54 being its median over 2022 .. 2023's
+# 730 closes (ETH's 68.73). Every setting took the worst drawdown down, to 2022-04-30 ..
+# 2022-05-15: after LUNA's fall DVOL stood high, and the size was down when June's came;
+# DVOL had not seen LUNA's coming. One episode, two years: within the noise of them. The last
+# setting looked best, and was found after; the primary is kept.
+#
+# The trials below are those the code can run; not counted, as it cannot: DVOL up to 2, the
+# half after a rise, and 018 held to its own volatility (5, vt_look).
+#
+# 021 is read with 019, its rule unscaled, tested forward over the same two years. The
+# shadow fetches DVOL each night with the rest and records 021's weights, scaled.
+id: "021"
+name: xsection-crowd-dvol-forward
+kind: xsection
+hypothesis: >
+  Each UTC day, 019's positions (among the 50 USD-M perpetuals on coins with the most quote
+  volume over the last 30 days, long those whose all accounts' long/short ratio at the close
+  is strictly in the bottom 20%, short those strictly in the top 20%, half a side in equal
+  weights, held 7 days as seven staggered portfolios, decided at the daily close and traded
+  one hour later) scaled by min(1, 60.54 / the DVOL of BTC's options at that close), paying
+  9 bp a round trip on every unit traded, the resizing included, and the funding as settled:
+  its daily net is above zero over 2026-12-01 .. 2028-11-30.
+
+data:
+  days: {from: 2022-01-01, to: 2023-12-31}   # 018's development years
+  holdout: {from: 2026-12-01, to: 2028-11-30}   # forward: none of it exists yet
+
+rule:                     # the primary
+  signal: crowd           # minus all accounts' long/short ratio at the close
+  hold: 7                 # days each portfolio is held
+  staggered: true         # seven of them, one rebalanced each day
+  top: 50                 # the universe each day, by mean quote volume over 30 days
+  q: 0.2                  # a side
+  hours: 1                # traded this long after the daily close
+  implied: BTC            # held to BTC's DVOL at the close before, never above its size
+  implied_target: 60.54   # its median over 2022 .. 2023
+
+variants:                 # for PBO only, each held to DVOL as the primary; as 018's
+  - {hold: 1}
+  - {q: 0.1}
+  - {top: 30}
+
+trials:                   # the rough look's settings the code can run
+  - {implied: ETH, implied_target: 68.73}
+  - {implied: null}       # 018 as written
+
+# A round trip on Binance's USD-M perpetuals, a regular account, taker both ways: 0.05% less
+# 10% paid in BNB, 4.5 bp a leg (Binance's fee pages read 2026-11-20); the resizing at the
+# same rate.
+costs: {round_trip_bp: 9.0}
+
+protocol:
+  nw_lags: 10             # days
+
+success:
+  alpha: 0.05             # one-sided; on the development days after Benjamini-Hochberg over
+                          # every hypothesis written, on the held-out ones raw: one test
+  max_pbo: 0.5            # over the 4 variants, by month (development)
+  min_positive_months: 0.5  # (development)
+  # the deflated Sharpe ratio against the 3 trials is reported, not a bar
+  min_positive_years: 2   # of 2026 (December), 2027, 2028 (to November) (held out)
+  max_abs_beta: 0.3       # to the universe, equal weights (held out)
