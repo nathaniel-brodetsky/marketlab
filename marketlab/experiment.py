@@ -183,6 +183,9 @@ class Provenance:
     spec_commit: str
     head: str
     dirty: bool
+    # marketlab's own commit when the spec is kept in another repository ("+" after it if
+    # its code has changed since): the code that ran it
+    tools: str | None = None
 
 
 def _git(args: Sequence[str], cwd: Path) -> subprocess.CompletedProcess:
@@ -206,7 +209,17 @@ def provenance(spec_path: Path) -> Provenance:
     commit = _git(["log", "-1", "--format=%H", "--", rel], root).stdout.strip()
     head = _git(["rev-parse", "HEAD"], root).stdout.strip()
     dirty = bool(_git(["status", "--porcelain", "--untracked-files=no"], root).stdout.strip())
-    return Provenance(commit, head, dirty)
+    return Provenance(commit, head, dirty, _tools(root))
+
+
+def _tools(spec_root: Path) -> str | None:
+    """marketlab's own commit, if its code is in a git repository other than the spec's."""
+    own = _git(["rev-parse", "--show-toplevel"], Path(__file__).resolve().parent)
+    if own.returncode != 0 or Path(own.stdout.strip()).resolve() == spec_root.resolve():
+        return None
+    mine = Path(own.stdout.strip())
+    changed = _git(["status", "--porcelain", "--untracked-files=no"], mine).stdout.strip()
+    return _git(["rev-parse", "HEAD"], mine).stdout.strip() + ("+" if changed else "")
 
 
 # --- per-day inputs, cached --------------------------------------------------------------
@@ -363,6 +376,7 @@ class Report:
             "spec_commit": self.provenance.spec_commit,
             "head": self.provenance.head,
             "dirty": self.provenance.dirty,
+            "tools": self.provenance.tools,
             "marketlab": __version__,
             "run_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
             "data": {
@@ -792,6 +806,7 @@ def final(
         "spec_commit": prov.spec_commit,
         "head": prov.head,
         "dirty": prov.dirty,
+        "tools": prov.tools,
         "opened_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "days": [i.date for i in held],
         "ic_by_day": {i.date: _f(d.ic) for i, d in zip(held, ics, strict=True)},

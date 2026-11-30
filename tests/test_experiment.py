@@ -221,6 +221,19 @@ def test_the_hypothesis_must_be_committed_and_unchanged(tmp_path):
     git(tmp_path, "commit", "-q", "-m", "hypothesis")
     prov = ex.provenance(p)
     assert len(prov.spec_commit) == 40 and prov.spec_commit == prov.head and not prov.dirty
+    # kept in a repository of its own: marketlab's commit is recorded too, the code that ran it
+    own = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(ex.__file__).parent,
+                         capture_output=True, text=True, check=True).stdout.strip()  # fmt: skip
+    assert prov.tools.rstrip("+") == own and len(own) == 40
+    mine = Path(ex.__file__).resolve().parents[1] / "experiments" / "001-mlofi.yaml"
+    assert ex.provenance(mine).tools is None  # one of marketlab's own
+    from marketlab.cli import _code
+
+    a, b, c = "a" * 40, "b" * 40, "c" * 40
+    assert _code(ex.Provenance(a, b, True)) == "bbbbbbbbbbbb, with uncommitted changes"
+    changed = "bbbbbbbbbbbb; marketlab cccccccccccc with uncommitted changes"
+    assert _code(ex.Provenance(a, b, False, c + "+")) == changed
+    assert _code(ex.Provenance(a, b, False, c)) == "bbbbbbbbbbbb; marketlab cccccccccccc"
     (tmp_path / "code.py").write_text("x = 1\n")
     git(tmp_path, "add", "code.py")
     git(tmp_path, "commit", "-q", "-m", "code")

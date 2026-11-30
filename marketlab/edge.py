@@ -414,6 +414,7 @@ class Report:
             "spec_commit": self.provenance.spec_commit,
             "head": self.provenance.head,
             "dirty": self.provenance.dirty,
+            "tools": self.provenance.tools,
             "marketlab": __version__,
             "run_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
             "data": {
@@ -569,6 +570,7 @@ def final(
         "spec_commit": prov.spec_commit,
         "head": prov.head,
         "dirty": prov.dirty,
+        "tools": prov.tools,
         "opened_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "cost_bp": spec.cost_bp,
         "days": [d.date for d in days],

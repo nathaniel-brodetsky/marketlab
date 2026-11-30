@@ -204,10 +204,20 @@ def _repo_dir(spec: Path, name: str, given: str | None) -> Path:
     return Path(top or ".") / name
 
 
+def _code(p) -> str:
+    """The code a result came from: the spec's repository's commit, and marketlab's own
+    when the spec is kept in another."""
+    code = p.head[:12] + (", with uncommitted changes" if p.dirty else "")
+    if p.tools:
+        changed = " with uncommitted changes" if p.tools.endswith("+") else ""
+        code += f"; marketlab {p.tools[:12]}{changed}"
+    return code
+
+
 def print_report(r) -> None:
     j = r.to_json()
     p = r.provenance
-    code = p.head[:12] + (", with uncommitted changes" if p.dirty else "")
+    code = _code(p)
     print(f"experiment  {r.spec.slug}: spec from commit {p.spec_commit[:12]}, code {code}")
     days = [d.date for d in r.days]
     span = f"{days[0]} .. {days[-1]}" if days else "none"
@@ -263,7 +273,7 @@ def kind_of(spec_path: Path) -> str:
 
 def print_screen_report(r) -> None:
     p = r.provenance
-    code = p.head[:12] + (", with uncommitted changes" if p.dirty else "")
+    code = _code(p)
     s = r.spec
     print(f"experiment  {s.slug}: spec from commit {p.spec_commit[:12]}, code {code}")
     span = f"{r.days[0]} .. {r.days[-1]}" if r.days else "none"
@@ -295,7 +305,7 @@ def print_screen_report(r) -> None:
 
 def print_carry_report(r) -> None:
     p = r.provenance
-    code = p.head[:12] + (", with uncommitted changes" if p.dirty else "")
+    code = _code(p)
     s = r.spec
     print(f"experiment  {s.slug}: spec from commit {p.spec_commit[:12]}, code {code}")
     print(
@@ -328,7 +338,7 @@ def print_carry_report(r) -> None:
 
 def print_xsection_report(r) -> None:
     p = r.provenance
-    code = p.head[:12] + (", with uncommitted changes" if p.dirty else "")
+    code = _code(p)
     s = r.spec
     print(f"experiment  {s.slug}: spec from commit {p.spec_commit[:12]}, code {code}")
     print(
@@ -634,7 +644,7 @@ def cmd_costwall(a: argparse.Namespace) -> int:
 
 def print_edge_report(r) -> None:
     p = r.provenance
-    code = p.head[:12] + (", with uncommitted changes" if p.dirty else "")
+    code = _code(p)
     s = r.spec
     print(f"experiment  {s.slug}: spec from commit {p.spec_commit[:12]}, code {code}")
     span = f"{r.days[0]} .. {r.days[-1]}" if r.days else "none"
@@ -682,7 +692,7 @@ def print_edge_report(r) -> None:
 
 def print_tradeflow_report(r) -> None:
     p = r.provenance
-    code = p.head[:12] + (", with uncommitted changes" if p.dirty else "")
+    code = _code(p)
     s = r.spec
     print(f"experiment  {s.slug}: spec from commit {p.spec_commit[:12]}, code {code}")
     span = f"{r.days[0]} .. {r.days[-1]}" if r.days else "none"
@@ -724,7 +734,7 @@ def print_tradeflow_report(r) -> None:
 
 def print_maker_report(r) -> None:
     p = r.provenance
-    code = p.head[:12] + (", with uncommitted changes" if p.dirty else "")
+    code = _code(p)
     print(f"experiment  {r.spec.slug}: spec from commit {p.spec_commit[:12]}, code {code}")
     days = [d.date for d in r.days]
     span = f"{days[0]} .. {days[-1]}" if days else "none"
@@ -782,7 +792,7 @@ def print_maker_report(r) -> None:
 
 def print_volatility_report(r) -> None:
     p = r.provenance
-    code = p.head[:12] + (", with uncommitted changes" if p.dirty else "")
+    code = _code(p)
     print(f"experiment  {r.spec.slug}: spec from commit {p.spec_commit[:12]}, code {code}")
     days = [d.date for d in r.days]
     span = f"{days[0]} .. {days[-1]}" if days else "none"
