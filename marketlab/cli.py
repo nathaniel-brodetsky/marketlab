@@ -387,6 +387,14 @@ def cmd_metrics_days(a: argparse.Namespace) -> int:
     return 0
 
 
+def _span(t) -> str:
+    """A timedelta in minutes, hours or days, whichever reads best."""
+    m = t.total_seconds() / 60
+    if m < 120:
+        return f"{m:.0f} min"
+    return f"{m / 60:.0f} h" if m < 48 * 60 else f"{m / 1440:.0f} days"
+
+
 def cmd_shadow(a: argparse.Namespace) -> int:
     import datetime as dt
 
@@ -409,8 +417,10 @@ def cmd_shadow(a: argparse.Namespace) -> int:
                 continue
             longs = sum(1 for w in d.weights.values() if w > 0)
             shorts = sum(1 for w in d.weights.values() if w < 0)
+            late = dt.datetime.now(dt.UTC) - dt.datetime.fromisoformat(d.trade_at)
+            said = f"; LATE, decided {_span(late)} after it" if late.total_seconds() > 0 else ""
             print(f"{spec.slug}: close {day}, {longs} long and {shorts} short of a universe of "
-                  f"{d.universe}, to trade at {d.trade_at} UTC -> {path}")  # fmt: skip
+                  f"{d.universe}, to trade at {d.trade_at} UTC -> {path}{said}")  # fmt: skip
     return 0
 
 

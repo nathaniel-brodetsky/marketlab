@@ -67,6 +67,7 @@ def get(url: str, tries: int, timeout: float):
             err = e
         if k == tries - 1:
             raise RuntimeError(f"{url}: {err}")
+        ff.waiting(wait, k, tries, url, err)
         time.sleep(wait)
     raise AssertionError("unreachable")
 

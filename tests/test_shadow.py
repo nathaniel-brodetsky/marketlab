@@ -81,7 +81,18 @@ def test_recorded_once_and_refused_before_its_time(tmp_path, capsys):
     # the command
     args = ["shadow", str(spec.path), "--data", str(tmp_path / "d"), "--out", str(out)]
     assert main([*args, "--close", "2024-03-12"]) == 0
-    assert "4 long and 4 short of a universe of 20" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "4 long and 4 short of a universe of 20" in said
+    assert "to trade at 2024-03-13T00:00+00:00 UTC" in said and "; LATE, decided " in said
+    from marketlab.cli import _span
+
+    assert [_span(dt.timedelta(minutes=m)) for m in (53, 119, 120, 2879, 2880)] == [
+        "53 min",
+        "119 min",
+        "2 h",
+        "48 h",
+        "2 days",
+    ]
     assert main([*args, "--close", "2024-03-12"]) == 0
     assert "recorded already" in capsys.readouterr().out
     assert main([*args, "--close", "2024-06-30"]) == 2

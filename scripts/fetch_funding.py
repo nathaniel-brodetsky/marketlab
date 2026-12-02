@@ -39,6 +39,13 @@ def ms(day: dt.date) -> int:
     return int(dt.datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp()) * 1000
 
 
+def waiting(wait: float, k: int, tries: int, url: str, err: Exception) -> None:
+    """Says a wait before asking again, with its time and reason, so that a slow run says why."""
+    now = dt.datetime.now(UTC)
+    print(f"{now:%Y-%m-%dT%H:%M:%SZ} again in {wait:g} s ({k + 1} of {tries - 1}): {url}: {err}",
+          file=sys.stderr, flush=True)  # fmt: skip
+
+
 def request(base: str, symbol: str, start: int, end: int, tries: int, timeout: float) -> list:
     """One page, oldest first; again after a network error or a rate limit, waiting 2, 4,
     8 ... s, or as long as Binance asks."""
@@ -63,6 +70,7 @@ def request(base: str, symbol: str, start: int, end: int, tries: int, timeout: f
             err = e
         if k == tries - 1:
             raise RuntimeError(f"{url}: {err}")
+        waiting(wait, k, tries, url, err)
         time.sleep(wait)
     raise AssertionError("unreachable")
 

@@ -806,7 +806,10 @@ SPEC ...`, from cron or the systemd user timer in `scripts/systemd/` (00:10 UTC,
 next start if the machine was off; it names the hypotheses to record), fetches yesterday's
 bars and funding and the last weeks' positioning and DVOL (`fetch_universe.py` refuses an
 `--end` of today, whose bar Binance serves while it is still open and which would stay so)
-and records the decisions. `tests/test_shadow.py` checks a decision against what the
+and records the decisions. A decision made after the hour it would trade at is marked LATE
+in `runs/shadow.log`, by how long; `runs/shadow-fetch.log` has each step's start and every
+wait before a request is asked again, its time and reason, so that a slow night says why.
+`tests/test_shadow.py` checks a decision against what the
 held-out run holds the next day, also between rebalances, and that it is the same with
 nothing after its close on disk; a close recorded once; the refusals; and that a staggered
 rule decides the same whatever day its period began on; and days missed caught up.

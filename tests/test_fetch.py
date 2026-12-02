@@ -449,3 +449,45 @@ def test_the_hourly_bars_of_the_months_with_daily_ones(server, tmp_path, capsys)
     assert fh.main(args) == 0
     assert (tmp_path / "um" / "klines" / sym / "1h" / name).exists()
     assert f"{sym:<16} 1 of 3 months (2 not in the archive)" in capsys.readouterr().out
+
+
+def test_a_wait_before_asking_again_is_said(monkeypatch, capsys):
+    """Each wait, a rate limit's or a network error's, is written down with its time and
+    reason, so that a slow night says why; the bars and the funding alike."""
+    for k in ("no_proxy", "NO_PROXY"):
+        monkeypatch.setenv(k, "*")
+    hits = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            if len(hits) % 2:  # every first ask: too many
+                self.send_response(429)
+                self.send_header("Retry-After", "3")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"[]")
+
+        def log_message(self, *args):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    slept = []
+    monkeypatch.setattr(ff.time, "sleep", slept.append)
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        assert fu.get(f"{base}/fapi/v1/exchangeInfo", 3, 5.0) == []
+        assert ff.request(base, "BTCUSDT", 0, 1, 3, 5.0) == []
+    finally:
+        srv.shutdown()
+    err = capsys.readouterr().err.splitlines()
+    assert slept == [3, 3] and len(err) == 2
+    assert err[0].endswith(f"Z again in 3 s (1 of 2): {base}/fapi/v1/exchangeInfo: HTTP Error 429: "
+                           "Too Many Requests")  # fmt: skip
+    assert "Z again in 3 s (1 of 2): " in err[1] and "fundingRate?symbol=BTCUSDT" in err[1]
+    assert dt.datetime.strptime(err[0][:20], "%Y-%m-%dT%H:%M:%SZ")
